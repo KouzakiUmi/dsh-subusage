@@ -2,6 +2,11 @@
 
 以下按发布版本保留当时的功能与验证记录。旧版本的导航、登录方案及兼容性描述不代表当前行为；当前使用方法见 [README](../README.md)。
 
+## 1.1.3：适配宿主 Core `0.2.3-alpha.3`
+
+- `peerDependencies` 按「逐 minor 分支」规则补 `>=0.2.3-0 <0.3.0-0` 分支（`>=0.2.2-0 <0.3.0-0` 之后拆为 `>=0.2.2-0 <0.2.3-0 || >=0.2.3-0 <0.3.0-0`）。旧范围按 node-semver 的预发布规则会静默排除 `0.2.3-alpha.3`，DSH 会判为 incompatible-version。`tests/test-peer-range.mjs` 同步要求 `>=0.2.3-0` 下界。
+- 静态核对：Host 用到的 7 个核心导出、Client 的 `settings.section` / `conversation.input.right` 槽与 `modelDirectories.directoryFor().store` 在 alpha.3 仍在；Client 未使用 React 19 移除的 API，也没有依赖 list 槽直接子选择器。**未在 alpha.3 实机运行**，`dshReleases` 不新增该版本，待实机验证后再标注。
+
 ## 1.1.2：修正独立额度池汇总
 
 - 独立额度池按池 ID 统计，不按展示名称合并。只有全部池用尽才显示整体耗尽，单个池用尽时其余窗口保留各自的余量。
