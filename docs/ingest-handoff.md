@@ -9,7 +9,7 @@
 | `source` | 稳定且区分大小写，建议带插件名；1–64 位字母、数字、`.`、`_`、`-`，首位为字母或数字。同名上报覆盖该来源；收据返回完整 `ingest:<source>` ID |
 | `label` | 显示名，可省略，默认使用 `source` |
 | `windows` | 百分比窗口，`percent` 为 **已用** 0–100；`kind` 支持 `5h`、`day`、`week`、`month`、`period`、`rolling`、`7d`、`sub`。`resetsAt` 可填 ISO 时间 |
-| `extras` | 附加行 `{ kind, value }`，如 `{ kind: "balance", value: "12.30 CNY" }`；也可传 `plan`、`spend`、`status`、`account`、`note` |
+| `extras` | 附加行 `{ kind, value, label? }`，如 `{ kind: "balance", value: "12.30 CNY" }`；也可传 `bonus`、`wallet`、`plan-balance`、`plan`、`spend`、`status`、`account`、`note`。`label` 是独立显示名，不再拼进 `value` |
 | `quotas` | 可选的非空 [QuotaEntry 元素数组](quota-entry.md#元素类型type-判别联合)，用于替代 `windows` / `extras`，不要混用两套形状 |
 | `state` / `error` | 正常快照默认 `ok`，至少有一项额度；失败可上报 `state: "error"` 和已脱敏的用户可读说明 |
 | `coverage` | 只读到部分数据时传 `"partial"` |

@@ -132,6 +132,21 @@ assert.ok(collapsed.includes('extrasMore'), '折叠摘要只报条数');
 assert.ok(!collapsed.includes('包A 到期'), '收起时不在药丸里显示到期时间');
 assert.ok(!collapsed.includes('包A：40 积分'), '收起时不逐条列积分包');
 assert.ok(JSON.stringify(manyTree).includes('包A 到期'), '展开后仍能逐条看到明细');
+// 次要赠送额度独立折叠，0 赠送不把主窗口状态判成耗尽。
+const bonusEntry = { state: "ok", windows: [{ kind: "5h", percent: 20, status: "ok", detail: { note: "5 小时积分" } }], extras: [
+	{ kind: "balance", value: "100 积分" },
+	{ kind: "bonus", label: "u2-radimed 赠送", value: "0 Token" },
+] };
+const bonusTree = renderPill(bonusEntry, true);
+const bonusCollapsed = visibleWithoutCollapsed(bonusTree);
+assert.ok(bonusCollapsed.includes('100 积分'), '主余额留在正文');
+assert.ok(bonusCollapsed.includes('secondaryExtrasMore'), '赠送额度进入次要额度折叠');
+assert.ok(!bonusCollapsed.includes('u2-radimed 赠送'), '收起时不逐条展示赠送额度');
+assert.ok(JSON.stringify(bonusTree).includes('u2-radimed 赠送'), '展开后显示赠送额度名字');
+assert.ok(JSON.stringify(bonusTree).includes('0 Token'), '展开后显示真实赠送数值');
+assert.ok(!JSON.stringify(bonusTree).includes('pillLimited'), '赠送为 0 不判主窗口耗尽');
+const namedWindow = plugin.__test.UsageWindowRow({ w: bonusEntry.windows[0], t: key => plugin.__test.zh[key] || key, getLocale: () => "zh" });
+assert.ok(visibleText(namedWindow).includes('5 小时积分'), '窗口标题使用可读名称');
 const normal = { state: "ok", windows: [{ kind: "sub", percent: 25, status: "ok" }], extras: [] };
 assert.ok(JSON.stringify(renderPill(normal)).includes("pillRemaining"));
 assert.equal(renderPill({ ...normal, visible: false }), null, "隐藏药丸不渲染额度或提示");

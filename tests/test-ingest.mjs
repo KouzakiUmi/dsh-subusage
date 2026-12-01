@@ -9,7 +9,7 @@
 //  6. 撤回会真的删掉数据。
 import assert from "node:assert/strict";
 import { loadHostModule } from "./helpers.mjs";
-import { INGEST_PREFIX, IngestStore, isValidIngestSource, parseIngestPayload } from "../lib/ingest.js";
+import { INGEST_PREFIX, IngestStore, isValidIngestSource, parseIngestPayload, ingestEntry } from "../lib/ingest.js";
 
 const { SubUsageService, apply } = await loadHostModule();
 const ID = source => `${INGEST_PREFIX}${source}`;
@@ -82,6 +82,22 @@ function harness({ files = new Map(), now = () => Date.parse("2026-11-20T12:00:0
 	assert.equal(service.ingest({ source, state: "error", windows: legacy, quotas: [] }).ok, true);
 	assert.deepEqual((await service.quota({ providerIds: [ID(source)] })).providers[0].windows, []);
 	service.dispose();
+}
+
+// 次要赠送额度保持 bonus 角色与独立标签，不被折成主余额或耗尽窗口。
+{
+	const parsed = parseIngestPayload({ source: "unisound", quotas: [
+		{ type: "window", period: "5h", label: "5 小时积分", percent: 10, pool: "unisound", poolLabel: "云知声", poolScope: "independent" },
+		{ type: "amount", role: "bonus", label: "u2-radimed 赠送", amount: { value: 0, unit: "Token", unitKind: "token" }, pool: "unisound", poolLabel: "云知声" },
+	] }, () => 1);
+	assert.ok(parsed.record);
+	const entry = ingestEntry(parsed.record);
+	assert.equal(entry.windows.length, 1);
+	assert.equal(entry.extras.find(x => x.kind === "bonus").label, "u2-radimed 赠送");
+	assert.equal(entry.extras.find(x => x.kind === "bonus").value, "0 Token");
+	assert.equal(entry.extras.some(x => x.kind === "balance"), false);
+	const legacy = parseIngestPayload({ source: "legacy", extras: [{ kind: "bonus", label: "赠送", value: "0 Token" }] }, () => 1);
+	assert.equal(legacy.record.extras[0].label, "赠送");
 }
 
 // 上报与撤回都以磁盘提交为准；容量按 UTF-8 字节计。

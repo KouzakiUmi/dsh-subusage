@@ -98,7 +98,7 @@ assert.equal(back.extras.find(x => x.kind === "spend").value, "3.5 USD");
 assert.equal(back.extras.find(x => x.kind === "monthly-balance").value, "200 credits");
 assert.equal(back.extras.find(x => x.kind === "account").value, "当前账号 a@x");
 
-// 组合元素：额度包/附赠/钱包/套餐金额 → note/balance 行，文本可读不造数
+// 组合元素：额度包/附赠/钱包/套餐金额保持各自角色，不再并成余额。
 const mixed = [
 	{ type: "plan", value: "Pro", order: 0 },
 	{ type: "amount", role: "bonus", label: "附赠金额", amount: { value: 50, unit: "USD", unitKind: "cash" }, order: 1 },
@@ -106,9 +106,15 @@ const mixed = [
 	{ type: "package", label: "临时包", role: "temporary", remaining: { value: 6000, unit: "积分", unitKind: "credit" }, expiresAt: "2026-12-01", order: 3 }
 ];
 const derived = legacyFromQuotas(mixed);
-assert.equal(derived.extras.find(x => x.kind === "balance").value, "附赠金额 $50", "附赠按余额行展示且保名字");
-assert.ok(derived.extras.some(x => x.value.includes("6000") && x.value.includes("到期")), "额度包带剩余与到期");
+assert.equal(derived.extras.find(x => x.kind === "bonus").value, "$50", "附赠保持 bonus 行");
+assert.equal(derived.extras.find(x => x.kind === "bonus").label, "附赠金额", "标签独立于数值");
+assert.equal(derived.extras.find(x => x.kind === "wallet").value, "$8", "钱包保持 wallet 行");
+assert.ok(derived.extras.some(x => x.kind === "note" && x.label === "临时包" && x.value.includes("6000") && x.value.includes("到期")), "额度包带名字、剩余与到期");
 assert.equal(derived.windows.length, 0, "无 window 元素不产生窗口行");
+const bonusLegacy = quotasFromLegacy({ extras: [{ kind: "bonus", label: "u2-ocr 赠送", value: "0 Token" }] });
+assert.equal(bonusLegacy[0].role, "bonus");
+assert.equal(bonusLegacy[0].label, "u2-ocr 赠送");
+assert.equal(bonusLegacy[0].amount.value, 0);
 
 // ── canonicalizeEntry：别名折叠 + 双向补齐 ────────────────────
 const SYM = Symbol("quota-source");

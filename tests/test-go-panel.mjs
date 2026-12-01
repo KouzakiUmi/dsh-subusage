@@ -84,6 +84,13 @@ assert.equal(goPanelProviderName("nope", host.PROVIDERS, "zh"), "nope");
 	assert.equal(data.windows[0].trailing, `${words.left} 60%`);
 	assert.equal(data.windows[1].tone, "bad");
 	assert.equal(data.extras[0].value, "Coding Plan");
+	const bonus = goPanelData({ usageId: "unisound", name: "云知声", model: "u2-radimed" }, {
+		providerId: "ingest:unified-router-unisound", state: "ok", windows: [{ kind: "5h", percent: 20 }],
+		extras: [{ kind: "bonus", label: "u2-radimed 赠送", value: "0 Token" }],
+	}, { locale: "zh" });
+	assert.equal(bonus.extras[0].label, "u2-radimed 赠送");
+	assert.equal(bonus.extras[0].value, "0 Token");
+	assert.equal(bonus.headline, `${words.left} 80%`, "赠送为 0 不改变主窗口 headline");
 	// 显示按运行环境本地时区格式化：预期从 updatedAt 动态算，不钉死 +08:00（CI 跑 UTC）。
 	const at = new Date(entry.updatedAt);
 	const pad2 = n => String(n).padStart(2, "0");

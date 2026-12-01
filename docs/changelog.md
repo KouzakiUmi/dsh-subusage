@@ -2,6 +2,14 @@
 
 以下按发布版本保留当时的功能与验证记录。旧版本的导航、登录方案及兼容性描述不代表当前行为；当前使用方法见 [README](../README.md)。
 
+## 1.1.4：主次额度与上报可读性
+
+- `amount.role` 在 legacy 显示行中保留为 `balance / bonus / wallet / plan-balance / monthly-balance / spend`，不再把赠送、钱包和套餐金额全部并成「余额」。
+- `extras` 增加独立 `label` 字段；数值不再拼进名字，Client、Go 面板与工具报告优先显示可读标签，避免「渠道 · 渠道」「账号 · 账号」式重复。
+- 赠送额度（`bonus`）归入「次要额度与其他说明」折叠区，不参与主余额告警；0 赠送不会把主窗口或提供方判为耗尽。
+- 工具报告的窗口标题优先使用上报的 `label`（经 `detail.note` 透出），不再只显示 `monthly / period` 等内部周期名。
+- 回归：QuotaEntry、ingest、Client、Go 面板与工具报告相关测试全部通过。
+
 ## 1.1.3：适配宿主 Core `0.2.3-alpha.3`
 
 - `peerDependencies` 按「逐 minor 分支」规则补 `>=0.2.3-0 <0.3.0-0` 分支（`>=0.2.2-0 <0.3.0-0` 之后拆为 `>=0.2.2-0 <0.2.3-0 || >=0.2.3-0 <0.3.0-0`）。旧范围按 node-semver 的预发布规则会静默排除 `0.2.3-alpha.3`，DSH 会判为 incompatible-version。`tests/test-peer-range.mjs` 同步要求 `>=0.2.3-0` 下界。

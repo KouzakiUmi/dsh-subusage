@@ -57,7 +57,7 @@ Host 出边界统一调用（`provider()` 缓存前 / `linkedProvider()` 返回 
 2. **`quotas` 在场即权威**：是数组（含显式 `[]`）就按它派生 windows/extras，不从 legacy 反向导入（否则 `quotas:[]` 会被旧 extras 复活、双轨可分叉）；整体缺席才从 windows/extras 转换；
 3. `linkedAccounts` 行内同样收编；`Symbol` 键与未知字段保留。
 
-`windows`/`extras` 保留「缺席 ≠ 空」语义（错误条目不得带出陈旧数据时断言 `undefined`），`quotas` 恒为数组。`used`/`limit` 能推导时 `windowFromQuota` 才写 `percent`（绝不给 NaN）；`pool` 无 `poolLabel` 时 `pool` 兜底 `groupLabel`；amount 带 `label` 时 legacy 行保留名字（多池金额可分）。规范化丢弃/降级的字段记入 `diagnostics[]`（仅在有记录时存在，`{where, reason}`）。
+`windows`/`extras` 保留「缺席 ≠ 空」语义（错误条目不得带出陈旧数据时断言 `undefined`），`quotas` 恒为数组。`used`/`limit` 能推导时 `windowFromQuota` 才写 `percent`（绝不给 NaN）；`pool` 无 `poolLabel` 时 `pool` 兜底 `groupLabel`；amount 的 `role` 派生为独立 legacy kind（`balance` / `bonus` / `wallet` / `plan-balance` / `monthly-balance` / `spend`），`label` 独立透出，不再拼进数值。规范化丢弃/降级的字段记入 `diagnostics[]`（仅在有记录时存在，`{where, reason}`）。
 
 ## 双轨期
 
