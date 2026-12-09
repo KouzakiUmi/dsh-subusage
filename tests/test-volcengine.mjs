@@ -252,6 +252,50 @@ const codingBody = { ResponseMetadata: {}, Result: { Status: "Running", QuotaUsa
 	console.log("PASS Host：AK/SK 独立 keep/replace/clear、半份凭据视为未配置、patch 校验");
 }
 
+// ── [7b] 网关双 parse 幂等：真实 RPC 下 codec 先 parse、persist 再 parse，AK/SK 不得丢 ──
+{
+	const h = harness();
+	const saveSchema = subUsageRemote.descriptors.find(d => d.method === "save").parameters[0].codec.schema;
+	await enable(h, [CODING]);
+	const baseline = await h.service.read();
+	const raw = {
+		providerId: CODING,
+		volc: { accessKeyId: { action: "replace", value: AK }, secretAccessKey: { action: "replace", value: SK } },
+		expectedRevision: baseline.settings.revision
+	};
+	// 网关 validateArguments 用 codec parse 的结果直接作为 service 入参；service.persist 内部还会再 parse 一次。
+	const decoded = saveSchema.parse(raw);
+	assert.equal(decoded.volc, undefined, "codec 输出为内部展开形状，不再携带 volc");
+	assert.equal(decoded.accessKeyUpdate.action, "replace");
+	assert.equal(decoded.secretKeyUpdate.action, "replace");
+	// 双 parse 必须幂等：第二次输出与第一次逐字一致。
+	assert.deepEqual(saveSchema.parse(decoded), decoded);
+	// 模拟真实链路：service.save 收到的是网关 parse 后的对象（内部会再 parse 一次）。
+	await h.service.save(decoded);
+	let loaded = h.service.load();
+	assert.equal(loaded.volc.accessKeyId, AK, "经网关链路后 AK 仍落盘");
+	assert.equal(loaded.volc.secretAccessKey, SK, "经网关链路后 SK 仍落盘");
+	let stored = JSON.parse(h.files.get("memory/config"));
+	assert.ok(stored.volc.accessKeyId.startsWith("enc:v1:"), "AK 仍以密文落盘");
+	assert.ok(stored.volc.secretAccessKey.startsWith("enc:v1:"), "SK 仍以密文落盘");
+	// 非火山 provider 不得借内部字段写全局 volc 凭据。
+	assert.throws(() => saveSchema.parse({ providerId: "kimi-coding", accessKeyUpdate: { action: "replace", value: "x" } }));
+	assert.throws(() => saveSchema.parse({ providerId: "kimi-coding", secretKeyUpdate: { action: "clear" } }));
+	// 只换 AK 的半份补丁经双 parse 后仍只含 AK 更新，不抹已存的 SK。
+	const half = saveSchema.parse({ providerId: CODING, volc: { accessKeyId: { action: "replace", value: "AKLTAnother0000000000" } } });
+	assert.deepEqual(saveSchema.parse(half), half);
+	assert.equal(half.secretKeyUpdate, undefined);
+	await h.service.save(saveSchema.parse(half));
+	loaded = h.service.load();
+	assert.equal(loaded.volc.accessKeyId, "AKLTAnother0000000000");
+	assert.equal(loaded.volc.secretAccessKey, SK, "半份补丁保留已存 SK");
+	// clear 动作同样要在双 parse 后存活。
+	const cleared = saveSchema.parse(saveSchema.parse({ providerId: CODING, volc: { accessKeyId: { action: "clear" }, secretAccessKey: { action: "clear" } } }));
+	assert.equal(cleared.accessKeyUpdate.action, "clear");
+	assert.equal(cleared.secretKeyUpdate.action, "clear");
+	console.log("PASS Host：网关双 parse 幂等，AK/SK 经真实 RPC 形状不丢");
+}
+
 // ── [8] 共享凭据变化让所有 Ark 条目失效 ──────────────────────────────────
 {
 	const h = harness();

@@ -2,6 +2,11 @@
 
 以下按发布版本保留当时的功能与验证记录。旧版本的导航、登录方案及兼容性描述不代表当前行为；当前使用方法见 [README](../README.md)。
 
+## 1.1.5：修复火山方舟手动 AK/SK 保存丢失
+
+- 修复火山方舟手动 AK/SK 保存后实际未写入的问题。Typert 网关入站时会先用 save 描述符的 codec 调一次 `parseSettings`，`service.persist` 落盘前还会再调一次；而 `parseSettings` 会把 `volc` 补丁改名展开为内部的 `accessKeyUpdate / secretKeyUpdate` 且不保留原字段，第二次解析看不到 `volc` 便静默丢弃，UI 只回显「已保存」。现在 `parseSettings` 对展开后的内部形状幂等（仅 `credentialKind: "volc"` 的 provider 接受这两个字段，防止其它 provider 借道写全局 Ark 凭据），普通 `keyUpdate / cookieUpdate` 等同名字段路径本就幂等、不受影响。
+- 回归：[test-volcengine.mjs](../tests/test-volcengine.mjs) 新增「网关双 parse」用例，模拟 `codec.parse → service.save(再 parse)` 的真实 RPC 形状，覆盖成对写入、半份补丁保留另一字段、clear 动作存活与非火山 provider 拒绝；`npm run check` 全套通过。隔离测试此前直调 `service.save` 只解析一次，无法暴露该问题。
+
 ## 1.1.4：主次额度与上报可读性
 
 - `amount.role` 在 legacy 显示行中保留为 `balance / bonus / wallet / plan-balance / monthly-balance / spend`，不再把赠送、钱包和套餐金额全部并成「余额」。

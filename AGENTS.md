@@ -115,6 +115,7 @@
 - 额外 Key 通过 `provider(id, settings, force, ref)` 独立查询与缓存（缓存键 `id@ref`），结果挂在主条目的 `keyAccounts`；药丸与用量面板只认主条目（即 DSH 实际调用的 Key），额外 Key 不参与药丸选择。
 - 清除手动 Key 或 Ark AK/SK 时同步把该 provider 的 `keyMode` 重置为 `inherit`，避免「删了 Key，环境变量读不到」；旧配置里 `manual` 但无 Key 的条目也按继承解析。
 - 回归覆盖引用名持久化/校验、路由 Key 优先于额外名与内置名、额外 Key 额度与缓存隔离、清除后回落、managed/volc 拒绝，以及客户端草稿与保存补丁。
+- **设置 codec 必须双 parse 幂等**：Typert 网关入站时先用 save 描述符的 codec 调一次 `parseSettings`（`validateArguments → decode`），`SubUsageService.persist` 落盘前还会再调一次。任何在 `parseSettings` 里**改名/展开**的字段（火山 `volc` → 内部 `accessKeyUpdate / secretKeyUpdate` 是当前唯一一处）都必须同时认得展开后的内部形状，否则第二次解析看不到原字段就会静默丢弃用户输入（手动 AK/SK「显示已保存实际没写入」即此故障）。普通 `keyUpdate / cookieUpdate / secretUpdate` 等同名字段透传天然幂等。内部形状只允许对应 provider 接受（`credentialKind: "volc"` 守门），防其它 provider 借道写全局 Ark 凭据。回归必须模拟 `codec.parse → service.save(再 parse)` 的真实 RPC 形状，直调 `service.save` 只解析一次、覆盖不到。
 
 ## OpenDesign 药丸计费来源
 
