@@ -2,6 +2,11 @@
 
 以下按发布版本保留当时的功能与验证记录。旧版本的导航、登录方案及兼容性描述不代表当前行为；当前使用方法见 [README](../README.md)。
 
+## 未发布
+
+- 将 DSH Core `0.3.0-alpha.1` 加入宿主及核心依赖的 `peerDependencies`，保留原有 0.2.x 范围；不放开其他 `0.3.x` 版本。
+- 验证：宿主版本判定和离线回归通过；未验证该版本的桌面界面或实际账号额度查询，`dshReleases` 未新增实机兼容记录。
+
 ## 1.1.5：修复火山方舟手动 AK/SK 保存丢失
 
 - 修复火山方舟手动 AK/SK 保存后实际未写入的问题。Typert 网关入站时会先用 save 描述符的 codec 调一次 `parseSettings`，`service.persist` 落盘前还会再调一次；而 `parseSettings` 会把 `volc` 补丁改名展开为内部的 `accessKeyUpdate / secretKeyUpdate` 且不保留原字段，第二次解析看不到 `volc` 便静默丢弃，UI 只回显「已保存」。现在 `parseSettings` 对展开后的内部形状幂等（仅 `credentialKind: "volc"` 的 provider 接受这两个字段，防止其它 provider 借道写全局 Ark 凭据），普通 `keyUpdate / cookieUpdate` 等同名字段路径本就幂等、不受影响。
