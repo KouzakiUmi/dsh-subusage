@@ -32,8 +32,12 @@ const disk = files => ({
 	const parsed = readDevinState(disk(new Map([["/v/state.json", JSON.stringify(state)]])), "/v/state.json");
 	assert.equal(parsed.accounts.length, 2);
 	assert.equal(devinActiveAccount(parsed).id, "devin-2", "路由实际使用的账号以 activeAccountId 为准");
-	assert.equal(devinActiveAccount({ accounts: [{ id: "only" }], activeAccountId: "" }).id, "only");
-	assert.equal(devinActiveAccount({ accounts: [{ id: "a" }, { id: "b" }], activeAccountId: "gone" }).id, "a", "指向已消失账号时退回首个（devin 插件自己的降级）");
+	assert.equal(devinActiveAccount({ accounts: [{ id: "only" }], activeAccountId: "" }), undefined, "空 activeId 不回退首账号（0.1.12 active() 必须命中）");
+	assert.equal(devinActiveAccount({ accounts: [{ id: "only" }], activeAccountId: "only" }).id, "only", "activeId 命中唯一账号照常读取");
+	assert.equal(devinActiveAccount({ accounts: [{ id: "a", cliArchived: true }], activeAccountId: "a" }), undefined, "归档账号不读");
+	assert.equal(devinActiveAccount({ accounts: [{ id: "a" }], activeAccountId: "a", enabled: false }), undefined, "插件停用不读");
+	assert.equal(devinActiveAccount({ accounts: [{ id: "a" }, { id: "b" }], activeAccountId: "gone" }), undefined, "指向已消失账号时不猜首账号（devin 0.1.12 BINDING_CHANGED 同口径）");
+	assert.equal(devinActiveAccount({ accounts: [{ id: "a" }, { id: "b" }], activeAccountId: "" }), undefined, "未选中且多账号时不猜归属");
 	assert.equal(devinActiveAccount({ accounts: [] }), undefined);
 	// 文件缺失 / 损坏 / 没有账号：当作没有 Devin 登录，不是错误。
 	assert.equal(readDevinState(disk(new Map()), "/v/state.json"), undefined);
@@ -102,12 +106,19 @@ const disk = files => ({
 	assert.equal(devinServerUrl("http://127.0.0.1:8080"), "http://127.0.0.1:8080");
 	assert.equal(devinServerUrl("http://localhost:3425/"), "http://localhost:3425");
 	for (const bad of ["http://server.codeium.com", "https://user:pw@host.example.com", "file:///c:/x", "not a url", "", null]) assert.equal(devinServerUrl(bad), undefined, `${bad} 必须拒绝`);
-	// 全站设置里的 serverUrl 是兜底；环境变量压过一切（与 devin 插件 serverFor 同序）。
+	// grant（手动/OAuth）站点绝不跟随 env/全局设置（devin 0.1.12 sampleBinding：存储凭据不跟新端点走，
+	// 否则会把 session token 带去别的站点）：只认 grant.server → 账号 boundServer → 账号 server → 官方默认。
 	const siteState = JSON.stringify({ accounts: [{ id: "devin-1", authMode: "oauth" }], activeAccountId: "devin-1", settings: { serverUrl: "https://site.example.com" } });
-	assert.equal((await devinProviderCredentials({ io: disk(new Map([["/v/state.json", siteState]])), credentials: { readRecord: async () => ({ kind: "grant", payload: { key: "k" } }) }, statePath: "/v/state.json", env: {} })).server, "https://site.example.com");
-	assert.equal((await devinProviderCredentials({ io: disk(new Map([["/v/state.json", siteState]])), credentials: { readRecord: async () => ({ kind: "grant", payload: { key: "k" } }) }, statePath: "/v/state.json", env: { WINDSURF_API_SERVER_URL: "https://env.example.com" } })).server, "https://env.example.com");
-	assert.equal((await devinProviderCredentials({ io: disk(new Map([["/v/state.json", siteState]])), credentials: { readRecord: async () => ({ kind: "grant", payload: { key: "k" } }) }, statePath: "/v/state.json", env: { WINDSURF_API_SERVER_URL: "http://public.example.com" } })).server, "https://site.example.com", "被拒绝的 server 不生效");
-	console.log("PASS Devin 凭据：state 读取/当前账号、grant、CLI toml、引用名、回落文件、server 优先级与安全校验");
+	const grantCred = (payload, env) => devinProviderCredentials({ io: disk(new Map([["/v/state.json", siteState]])), credentials: { readRecord: async () => ({ kind: "grant", payload }) }, statePath: "/v/state.json", env });
+	assert.equal((await grantCred({ key: "k" }, {})).server, "https://server.codeium.com", "grant 无 server 时回官方默认，不吃全局设置");
+	assert.equal((await grantCred({ key: "k" }, { WINDSURF_API_SERVER_URL: "https://env.example.com" })).server, "https://server.codeium.com", "grant 绝不跟随 env 端点");
+	assert.equal((await grantCred({ key: "k", server: "https://grant.example.com" }, { WINDSURF_API_SERVER_URL: "https://env.example.com" })).server, "https://grant.example.com", "grant.server 优先");
+	const boundState = JSON.stringify({ accounts: [{ id: "devin-1", authMode: "oauth", boundServer: "https://bound.example.com", server: "https://owner.example.com" }], activeAccountId: "devin-1", settings: {} });
+	assert.equal((await devinProviderCredentials({ io: disk(new Map([["/v/state.json", boundState]])), credentials: { readRecord: async () => ({ kind: "grant", payload: { key: "k" } }) }, statePath: "/v/state.json", env: {} })).server, "https://bound.example.com", "boundServer 优先于账号 server");
+	// reference 模式才走 serverFor（账号 server → env → 全局设置 → 默认）。
+	const refState2 = JSON.stringify({ accounts: [{ id: "devin-1", authMode: "reference", apiKeyRef: "DEVIN_API_KEY", server: "https://owner.example.com" }], activeAccountId: "devin-1", settings: { serverUrl: "https://site.example.com" } });
+	assert.equal((await devinProviderCredentials({ io: disk(new Map([["/v/state.json", refState2]])), credentials: { resolve: async () => ({ value: "k" }) }, statePath: "/v/state.json", env: { WINDSURF_API_SERVER_URL: "https://env.example.com" } })).server, "https://owner.example.com", "reference 账号 server 优先于 env");
+	console.log("PASS Devin 凭据：state 读取/当前账号、grant、CLI toml、引用名、回落文件、server 分模式优先级与安全校验");
 }
 
 // ── [2] 归一化：真机形态、缺失不猜、隐藏窗口、超额符号 ─────────────────────────
@@ -150,6 +161,19 @@ const disk = files => ({
 	assert.deepEqual(normalizeDevin({ userStatus: { planStatus: { overageBalanceMicros: 0 } } }, now).extras, []);
 	// 端口有值但不是数字（如空串 / 非数字文本）不当作 0，也不猜。
 	assert.deepEqual(normalizeDevin({ userStatus: { planStatus: { overageBalanceMicros: "" } } }, now).extras, []);
+	// ACU 计费套餐 + epoch planEnd（0.1.3 即有、此前漏实现）：补周期 ACU 窗，planEnd epoch 也认。
+	const acu = normalizeDevin({ userStatus: { planStatus: {
+		planInfo: { planName: "Team", billingStrategy: "BILLING_STRATEGY_ACU" },
+		planEnd: 1796515200, acuLimit: "1000", acuConsumed: "250"
+	} } }, now);
+	const acuWin = acu.windows.find(w => w.detail?.unit === "ACUs");
+	assert.ok(acuWin, "ACU 套餐补周期 ACU 窗");
+	assert.equal(acuWin.percent, 25, "ACU 已用 = consumed/limit");
+	assert.equal(acuWin.detail.limit, 1000);
+	assert.equal(acuWin.resetsAt, new Date(1796515200 * 1000).toISOString(), "epoch planEnd → 重置时间");
+	assert.ok(acu.extras.some(x => x.kind === "note" && /套餐周期至/.test(x.value)), "epoch planEnd 也出周期说明");
+	// acuConsumed 缺席按 proto3 零值判 0，不补造非零消耗。
+	assert.equal(normalizeDevin({ userStatus: { planStatus: { acuLimit: 500 } } }, now).windows.find(w => w.detail?.unit === "ACUs").percent, 0);
 	// 百分比缺席是否「零值省略」看 billingStrategy：quota 套餐里重置时间在而百分比没下发，
 	// 是 proto3 JSON 把 0 省掉（2026-11-21 实测 weeklyQuotaRemainingPercent 在剩余 0% 时整字段缺席），
 	// 与 devin 插件同口径画成满格已用，并把日窗连坐——这正是真机上「周用尽、日 100%」的本来面貌。

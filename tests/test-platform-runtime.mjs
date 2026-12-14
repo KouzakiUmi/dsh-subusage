@@ -370,6 +370,11 @@ assert.equal(panelData.provider, "Team Sub2API");
 assert.equal(panelData.headline, "余 85%");
 assert.equal(panelData.windows.length >= 1, true);
 
+// 5d-bis. 路由绑定到第三方插件上报额度（ingest:<source>）：合法源名可保存，坏形状拒绝。
+await service.save({ routeBindings: { "relay-route": { targetId: "ingest:dsh-my-relay" } } });
+assert.equal(service.load().routeBindings["relay-route"].targetId, "ingest:dsh-my-relay", "ingest 目标绑定可保存");
+await assert.rejects(() => service.save({ routeBindings: { "bad-route": { targetId: "ingest:Bad Name" } } }), /名称无效/, "坏上报源名拒绝");
+
 // 5e. 删除实例时同步清理缓存、秘密、DisplayProfile 与关联的 RouteBinding
 await service.save({
 	routeBindings: { "team-openai-route": "custom-relay" }

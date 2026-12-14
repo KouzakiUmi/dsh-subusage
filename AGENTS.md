@@ -80,7 +80,7 @@
 
 ## 本机直取（不经兄弟插件）
 
-- 目标：Raccoon / Loomy / Qoder / Qoder 中国版 / ZCode / Trae 六个渠道，优先由本插件**自己**读本机凭据、自己调上游只读额度接口，而不是转发 OFM 或兄弟插件的 HTTP 路由。实现见 [local-usage.js](lib/local-usage.js)。
+- 目标：Raccoon / Loomy / Qoder / Qoder 中国版 / ZCode / Trae 六个渠道，优先由本插件**自己**读本机凭据、自己调上游只读额度接口，而不是转发 OFM 或兄弟插件的 HTTP 路由。实现见 [local-usage.js](lib/local-usage.js)。Raccoon / Loomy 有兄弟插件路由（`via: desktop-route`）；Qoder / Qoder 中国版 / ZCode 无兄弟插件，是独立 `via: "local"` 联动项（只有本机直取一个来源，与 `ofm-*` 解耦，关 OFM 不连带关直取）。
 - 凭据来源三条：① 账号池渠道走 `ctx.get("credentials").resolve(ref)`，ref 取自 `$DSH_HOME/channel-pack/state.json` 的 `accounts[].credentialRef`；② **不要自己解析 `.credentials.yaml`**（那是同一份数据的脆弱副本）；③ Trae 的凭据由 [trae-auth.js](lib/trae-auth.js) 解密，读取必须走注入的 `io.readFileSync` 而不是 `node:fs`，否则隔离测试会真读本机凭据并向上游发请求。**全部账号在账号池 `$DSH_HOME/.trae-auth.<region>.json`（v2 `{version, credentials:[...]}`）里；客户端 `storage.json` 只有「当前登录」那一个**——只读 `storage.json` 会漏掉其他账号。两处字段名不同（池是 `accessToken`/`accountName`/`expiresAtMs`，客户端是 `token`/`account.username`/`expiredAt`）。
 - 顺序：`linkedSnapshot()` 里直取优先，页面药丸与工具共用完整账号池；不同来源 ID 域不按昵称拼接。**全部账号都读不到就返回 `undefined`**（没凭据 / 已过期 / 上游拒绝），静默让位给原有来源链；只要有一个账号读到就照实返回，失败的行各自带原因。上游应答成功但没下发数字（企业版账号）算「可达」，要显示原因而不是装作缺席——两者不能混为一谈。读失败不落缓存，用户重新登录后下一轮立即恢复。
 - **只读两条铁律**：① 不替用户刷新 token——EAC 会周期性轮换 `refresh_token`，两边同时持刷新权会把对方顶下线；② 不碰任何写接口（Loomy 每日签到、ZCode 领取），打开面板不该变成意外签到。
@@ -94,6 +94,7 @@
 - `visibility.manualMatching` 默认关闭；`visibility.providerMappings` 保存订阅 ID 到多个模型 provider ID 的映射。
 - 下拉列表来源是 Host 当前 `llm.listProviders()` 的 ID，不是硬编码候选列表；一个模型 provider 只能绑定一个订阅。
 - 手动绑定只影响药丸选择订阅，优先于内置路由别名；未绑定路由继续自动匹配，关闭开关保留映射。`routeBindings`（路由→实例绑定）同属手动层：`manualMatching` 关闭时保留不生效；统一解析顺序为 `routeBindings` → 实例 `routeIds`（实例自身声明，不受开关门控）→ `providerMappings` → `magpieRoutes` 绑定键（路由 id → `magpie`，不受开关门控）→ 内置别名，Host `resolveRouteTarget`、Client 药丸与 `goPanelUsageId` 三处同口径。
+- `routeBindings` 的目标除订阅/自定义实例外，还可绑定第三方插件上报额度 `ingest:<source>`（被动接入）：`validateRouteBindings` 按源名形状校验（动态源不进静态目标集），药丸与 Go 面板经 `panelEntry` 的 ingest 分支取回推送快照（无上游可拉），显示名取推送方自报 `label`。绑定编辑器目标下拉列出当前可见上报源。仍属手动层，`manualMatching` 关闭时保留不生效。
 - 不改变检测开关、凭据、查询端点、额度缓存含义或工具报告的订阅 ID。实际选中模型的药丸 reader 以独立上下文跳过订阅原始路由 ID 的存在性过滤，刷新和轮询保持该上下文；设置页的原有过滤不变，药丸仍遵守检测开关、缺凭据隐藏和订阅状态判断。
 - 火山 `volcengine-agent-plan` / `volcengine-coding-plan` 对应现有 Ark Agent / Coding 订阅；OpenDesign `opendesign-corouter-plan` / `opendesign-corouter-paid` 共用 OpenDesign 订阅。新增别名须核对提供方实际注册 ID。
 
@@ -172,5 +173,5 @@
 - **秘密闸门与上限**：落盘前整条过 `SECRET_SHAPE`（命中 `Bearer` / `sk-` / `eyJ…` 等形态直接拒绝写入），单条 ≤64 KiB、总文件 ≤1 MiB、最多 50 个源（按 `receivedAt` 淘汰）、单源窗口 ≤16、附加行 ≤40、`ttlMs` 上限 7 天；坏窗口/附加行逐项跳过并记入 `diagnostics`。
 - **接收与显示分离**：`settings.ingest.accepting` 默认开启，关闭只拒绝新 `ingest()`，不影响查询、逐源显隐或撤回。`settings.ingest.hidden` 保存隐藏源列表；补丁只更新提交字段，`hidden` 数组整体替换。公开投影为 `{ accepting, hidden, sources }`。两项均参与设置 revision，不改变上游查询身份。
 - **五分钟保留期**：Host 按 `receivedAt` 清理已到期的上报快照，未来时间戳以 Host 收件时间为上限；清理在计时器、启动和读取时执行。列表公开 `expiresAt`（毫秒），设置页按它移除已过期的条目。较短的 `ttlMs` 只提前标记 `stale`，不改变五分钟清理时间。
-- **明确不做**：不做轮询与重试（本插件不知道对方上游）、不注册药丸或改动 `lib/go-panel.js`（被动源没有模型路由）、不在设置页提供删除按钮（生命周期归推送方 `revokeIngest`）。设置页入口位于「绑定与匹配」页的「外部接入」分组。
+- **明确不做**：不做轮询与重试（本插件不知道对方上游）、不**自动**注册药丸（被动源没有模型路由；但可经 `routeBindings → ingest:<source>` 显式绑定后在药丸/Go 面板显示，见「手动 provider 匹配」节）、不在设置页提供删除按钮（生命周期归推送方 `revokeIngest`）。设置页入口位于「绑定与匹配」页的「外部接入」分组。
 - 回归：[test-ingest.mjs](tests/test-ingest.mjs)（校验/成卡/持久化/隐藏开关/ttl stale/撤回/投影与 `cachedOnly`）、[test-client-render.mjs](tests/test-client-render.mjs)（外部接入区块有源/error/stale/空态/开关补丁/分组隔离/顶部 tab）、[test-client-behavior.mjs](tests/test-client-behavior.mjs)（冷启动与热启动 `readAll` 拉取）、[test-contract.mjs](tests/test-contract.mjs)（双端 `save` 与 `query` codec 一致性）。

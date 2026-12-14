@@ -14,6 +14,17 @@ import { INGEST_PREFIX, IngestStore, isValidIngestSource, parseIngestPayload, in
 const { SubUsageService, apply } = await loadHostModule();
 const ID = source => `${INGEST_PREFIX}${source}`;
 
+// ── [0] 多账号上报标签归属：跨多个 poolLabel 用账号名，单账号多指标保留指标名 ──
+{
+	const { legacyFromQuotas } = await import("../lib/quota-entry.js");
+	const amount = (label, poolLabel, value) => ({ type: "amount", role: "balance", label, poolLabel, pool: poolLabel, order: 0, amount: { value, unit: "积分", unitId: "credit" } });
+	const multi = legacyFromQuotas([amount("余额", "6947", 3219.86), amount("余额", "2717", 4600)]);
+	assert.deepEqual(multi.extras.map(x => x.label), ["6947", "2717"], "多账号余额用 poolLabel 区分归属");
+	const single = legacyFromQuotas([amount("u2-ocr 赠送", "云知声", 100), amount("u2-asr 赠送", "云知声", 200)]);
+	assert.deepEqual(single.extras.map(x => x.label), ["u2-ocr 赠送", "u2-asr 赠送"], "单账号多指标保留各自指标名");
+	console.log("PASS 上报标签归属：多账号用 poolLabel、单账号多指标保留指标名");
+}
+
 function harness({ files = new Map(), now = () => Date.parse("2026-11-20T12:00:00Z"), failRename = () => false, timers = {} } = {}) {
 	const io = {
 		readFileSync(path) { if (!files.has(path)) throw Object.assign(new Error("missing"), { code: "ENOENT" }); return files.get(path); },
@@ -368,6 +379,10 @@ function harness({ files = new Map(), now = () => Date.parse("2026-11-20T12:00:0
 		assert.equal(named.providers.length, 1);
 		assert.deepEqual(named.providers[0], report.providers.find(row => row.providerId === receipt.providerId));
 		assert.match(tool.output.render(args, named)[0].text, /58% 剩余/);
+		// 路由绑定到上报源后，Go 面板经 panelEntry 取回同一份推送快照（被动源没有上游可拉）。
+		const panel = await reporter.panelEntry(receipt.providerId, "relay-route", reporter.load(), false);
+		assert.equal(panel.providerId, receipt.providerId, "panelEntry 认得 ingest 目标");
+		assert.equal(panel.windows[0].percent, 42, "面板取回推送快照");
 
 		now += 1001;
 		const stale = (await tool.execute({ ...args, refresh: true }, {})).providers[0];

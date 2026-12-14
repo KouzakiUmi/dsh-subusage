@@ -51,6 +51,8 @@ assert.equal(goPanelModel([{ type: "model/selection", data: { provider: "kimi-co
 
 // ── 3. 归并与显示名 ────────────────────────────────────────────────────────
 assert.equal(goPanelUsageId("google-antigravity"), "antigravity");
+assert.equal(goPanelUsageId("qodercn"), "qodercn", "qodercn 路由归到独立 local 联动项，不再归 ofm-qodercn");
+assert.equal(goPanelUsageId("zcode"), "zcode");
 assert.equal(goPanelUsageId("magpie-responses"), "magpie");
 assert.equal(goPanelUsageId("kimi-coding"), "kimi-coding", "未登记路由原样返回");
 assert.equal(goPanelUsageId("volcengine-agent-plan"), "arkcli-agent-plan", "旧插件路由归并到 arkcli");
@@ -61,6 +63,9 @@ assert.equal(goPanelUsageId("magpie-devin", {}, { magpieRoutes: { "magpie-devin"
 assert.equal(goPanelUsageId("magpie-devin", {}, {}), "magpie-devin", "未绑定的自建路由原样返回");
 assert.equal(goPanelUsageId("magpie-responses", {}, { magpieRoutes: { "magpie-responses": "devin" } }), "magpie", "内置 magpie 路由绑定后仍归 magpie");
 assert.equal(goPanelUsageId("kimi-coding", {}, { magpieRoutes: { "kimi-coding": "kimi" } }), "magpie", "绑定键显式声明这条路由走 Magpie 网关");
+// 路由绑定到第三方插件上报额度（ingest:<source>）：手动层开启时归到 ingest 目标，关闭时不生效。
+assert.equal(goPanelUsageId("unified-router-quwork", { manualMatching: true }, { routeBindings: { "unified-router-quwork": { targetId: "ingest:unified-router-quwork" } } }), "ingest:unified-router-quwork", "路由可绑定到第三方插件上报额度");
+assert.equal(goPanelUsageId("unified-router-quwork", { manualMatching: false }, { routeBindings: { "unified-router-quwork": { targetId: "ingest:unified-router-quwork" } } }), "unified-router-quwork", "手动匹配关闭时 ingest 绑定保留但不生效");
 assert.equal(goPanelProviderName("kimi-coding", host.PROVIDERS, "zh"), "Kimi");
 assert.equal(goPanelProviderName("ofm-qoder", host.PROVIDERS, "zh"), "Qoder · OFM");
 assert.equal(goPanelProviderName("nope", host.PROVIDERS, "zh"), "nope");

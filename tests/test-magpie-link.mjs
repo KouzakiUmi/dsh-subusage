@@ -80,6 +80,11 @@ const CARDS = {
 	const stale = normalizeMagpie({ data: [{ provider: "p", name: "P", user: "u", windows: [{ name: "5h", used: 1, remaining: 99 }], readAt: "2026-11-01T00:00:00Z" }] }, "magpie", "Magpie", Date.parse("2026-11-06T00:00:00Z"));
 	assert.equal(stale.freshness, "stale");
 	assert.equal(stale.linkedAccounts[0].freshness, "stale");
+	// v0.1.6446 readError：最新读取失败但保留旧额度 → 错误如实给出，旧数据不丢成 error。
+	const readErr = normalizeMagpie({ data: [{ provider: "p", name: "P", user: "u", windows: [{ name: "5h", used: 10, remaining: 90 }], readError: "上游超时", readAt: "2026-11-06T00:00:00Z" }] }, "magpie", "Magpie", Date.parse("2026-11-06T00:00:00Z"));
+	assert.equal(readErr.linkedAccounts[0].state, "ok", "有旧额度时状态仍 ok");
+	assert.equal(readErr.linkedAccounts[0].coverage, "partial", "readError → 覆盖 partial");
+	assert.equal(readErr.linkedAccounts[0].error, "上游超时", "readError 不被吞");
 }
 
 // Antigravity 去重不能把不同周期或互不认识的新池并掉；未知池名保留为池身份。

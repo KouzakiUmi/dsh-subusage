@@ -30,3 +30,27 @@
 | DSH 内置 DeepSeek 账号、Codex 路由及 Go 桥接 | 本次确认了桌面 Profile Core 版本；未重跑 Cordis 服务的在线验证、账号查询或 Go 真机。不把安装清单升级为兼容性结论 |
 
 `dsh-unified-router`、`dsh-kxyai-provider` 出现在当前 Profile 清单中，但本仓库未登记这两个插件的额度联动；前者的旧回退路径已经移除。其它同进程插件可使用 [额度上报](ingest-handoff.md)，无需新增单独适配器。
+
+## 2026-12-14 复核（手机引擎，DSH `0.3.0-rc.1`）
+
+只读审计（audit-local / audit-contracts）对照本机已装兄弟插件源码与公开 npm 现行版。已装修复见 [更新记录](changelog.md) 未发布条目。
+
+| 组件 | 基线 → 现行 | 消费面变化与处置 |
+|---|---|---|
+| @mars-sea/dsh-commandcode-provider | 0.19.0 → 0.20.1 | 计费迁 `/v1/billing/{credits,subscriptions}`（`src/api-routes.ts`，`/alpha` 仅回退），CLI 头 `1.96.1`。本插件已改 `/v1` 主路径 + `/alpha` 回退、头升 `1.96.1`（对照 npm 源码，本机未装该插件、未实机回放） |
+| dsh-devin-provider | 0.1.3 → 0.1.12（已装） | `lib/pb.mjs` `CLI_VERSION=3000.16.16`；`manager.mjs` `sampleBinding`/`serverFor` 分模式站点：grant 绝不跟 env/全局（`grant.server→boundServer→owner.server→默认`），reference 走 `owner.server→env→全局→默认`；`resolveInferenceCredential` 要求 activeAccountId+bindingId 命中否则 `BINDING_CHANGED`。本插件已对齐（CLI_VERSION、分模式站点、boundServer、activeAccount 不回退首账号） |
+| dsh-grok-kit | 0.2.13 → 0.3.0（已装） | `XaiOAuthSession`、`~/.grok/auth.json`、`models.getAuth('xai',{signal})` 与写锁链仍匹配本插件续约调用；0.3.0 新增 `expectedIdentity` 只在 tokenSource 401 链，不影响本调用。**无漂移** |
+| dsh-connect-trae | 4.19.3 → 4.19.21 | 解密格式（6 字节头、四张 64 字节盐、`aes-128-cbc`）与 GET `/usage`、`/account-status` 仍一致；新增 `/account-credits` 不影响现有读取。**无漂移** |
+| dsh-connect-workbuddy | 5.33.0 → 5.39.1 | GET `/usage`、`/account-credits` 与 `accountId/current/selectionExplicit/credits` 字段仍对齐。**无漂移** |
+| dsh-raccoon-connect / dsh-loomy-connect | 0.2.6 / 0.2.0 | `/status` 路由与字段（raccoon `probeKey` 丢弃、loomy 永久/每日积分）仍对齐。**无漂移** |
+| dsh-unified-router | 0.9.64（已装） | `lib/quota-ingest.js` 多账号 amount 用 `poolLabel` 区分账号；本插件 `legacyFromQuotas` 原转 extras 丢 `pool/poolLabel`，已改为跨多 poolLabel 时用 poolLabel 作标签。新注册 `minimax-code` 路由：经新增的 `routeBindings → ingest:<source>` 绑定显示，不归并 OFM |
+| dsh-kxyai-provider | 0.8.2（已装） | 源码**无** `subUsage`/`ingest` 调用——本机上报源均为 `unified-router-*`，kxyai 不推送（更正此前派工描述） |
+
+**已按用户决策调整**：`qoder/qodercn/zcode` 增设独立 local 联动条目（`via: "local"`），与 `ofm-*` 解耦（关 OFM 不再连带关直取），路由别名改归独立条目；双端联动表/别名表/go-panel 与回归同步。
+
+**待定（边缘增强）**：`localAccountRefs("trae")` 不读 channel-pack 的 trae 账号，但本机 `.trae-auth.cn.json` 池已覆盖（实测 3/4 同账号），naive 合并会重复，暂不动。
+
+**基线遗留缺口（非本版新漂移，已补）**：
+- WorkBuddy `WorkBuddyCreditPackage` 内部型用 `refreshAtMs`（5.33.0/5.39.1 `lib/index.d.ts`、`src/credit-timing.ts`），本插件 `connect-usage.js` 原只读 HTTP `cycleRefreshMs`，周期包重置时间一直丢失；已改读 `refreshAtMs` 并兼容旧 `cycleRefreshMs`。
+- Devin 0.1.3 即有 `acuLimit/acuConsumed` 与 epoch `planEnd`（`quota.mjs`），本插件 `session.js` 原只收 ISO `planEnd`、ACU 仅注释未实现；已补 ACU 窗与 epoch planEnd。0.1.12 `manager.active()` 另要求 `enabled` 与 `!cliArchived`、`activeAccountId` 必须命中（空不回退），`devinActiveAccount` 已对齐。
+- Magpie v0.1.4949 → v0.1.6446：Quota 新增 `readError/readDeferred/readWhenAsked/signInEnds/pin` 与窗级 `pool/lane`。本插件 `magpie-usage.js` 原只读 `card.error`，已并认 `card.readError`（保留旧额度时按 partial 不丢成 error）。`pool/lane/pin` 路由/分池增强列**疑似跟进**，需实际卡回放（本机 Magpie 网关未运行）。

@@ -125,11 +125,11 @@ let result = await served.service.refresh({ providerIds: [C], force: false });
 assert.equal(result.entries[0].state, "ok"); assert.equal(result.entries[0].keySource, "credentials");
 assert.equal(result.entries[0].label, "Command Code"); assert.equal(result.entries[0].coverage, "complete");
 assert.equal(served.calls.length, 2, "余额与套餐/账期并行拉取");
-assert.equal(served.calls[1].url, "https://api.commandcode.ai/alpha/billing/subscriptions");
-assert.equal(served.calls[0].url, "https://api.commandcode.ai/alpha/billing/credits");
+assert.equal(served.calls[1].url, "https://api.commandcode.ai/v1/billing/subscriptions");
+assert.equal(served.calls[0].url, "https://api.commandcode.ai/v1/billing/credits");
 assert.equal(served.calls[0].options.headers.authorization, "Bearer credential-key");
 assert.equal(served.calls[0].options.headers["accept-encoding"], "identity");
- assert.ok(served.calls.every(call => call.options.headers["x-command-code-version"] === "1.89.3"), "两个计费请求使用已核对的 CLI 版本");
+ assert.ok(served.calls.every(call => call.options.headers["x-command-code-version"] === "1.96.1"), "两个计费请求使用已核对的 CLI 版本（0.20.1）");
 assert.equal(served.calls[0].options.headers["x-cli-environment"], "production");
 
 const PERIOD_END = "2026-11-03T00:00:00Z";

@@ -2,6 +2,20 @@
 
 以下按发布版本保留当时的功能与验证记录。旧版本的导航、登录方案及兼容性描述不代表当前行为；当前使用方法见 [README](../README.md)。
 
+## 1.1.8：账号读取契约更新与上报路由绑定
+
+- 路由绑定支持第三方插件上报额度：`routeBindings` 目标新增 `ingest:<source>`（被动接入），把一条模型路由直接绑到推送方交来的额度快照。药丸与 Go 面板经 `panelEntry` 的 ingest 分支取数（被动源没有上游可拉），显示名取推送方自报 `label`；绑定编辑器目标下拉列出当前可见上报源。仍属手动层，`manualMatching` 关闭时保留不生效。`validateRouteBindings` 按源名形状校验上报源（动态源不进静态目标集），坏形状拒绝。
+- 回归：[test-platform-runtime.mjs](../tests/test-platform-runtime.mjs)（ingest 绑定保存/坏名拒绝）、[test-go-panel.mjs](../tests/test-go-panel.mjs)（路由归并到 ingest 目标、开关门控）、[test-ingest.mjs](../tests/test-ingest.mjs)（panelEntry 取回推送快照）、[test-client-render.mjs](../tests/test-client-render.mjs)（药丸认 ingest 目标与 label、绑定编辑器含上报源）、[test-pill-density.mjs](../tests/test-pill-density.mjs)（上报形态密度）。
+- 账号读取逻辑契约更新（只读审计后修复，详见 [契约核查](plugin-contracts.md)）：
+  - **Command Code**：计费接口随提供方 0.20.1 迁到 `/v1/billing/{credits,subscriptions}`（旧 `/alpha` 仅作回退），CLI 版本头 `1.89.3` → `1.96.1`。
+  - **Devin**：`CLI_VERSION` 随 0.1.12 升 `3000.16.16`；站点解析改为分模式与 `sampleBinding` 同口径——grant（手动/OAuth）只认 `grant.server → 账号 boundServer → 账号 server → 官方默认`，**绝不跟随 env/全局端点**（避免把 session token 带去别的站点），reference 才走 `serverFor`（账号 server → env → 全局）；`devinActiveAccount` 与 0.1.12 `active()` 同口径：要求 `activeAccountId` 命中账号（空 activeId 不回退首账号）、插件 `enabled!==false`、账号未 `cliArchived`。补基线遗留缺口：ACU 计费套餐（`acuLimit>0`）补周期 ACU 窗（unit ACUs、`planEnd` 作重置、consumed 缺席按 proto3 零值判 0），`planEnd` 同时认 epoch 与 ISO 字符串。
+  - **WorkBuddy**：周期积分包重置时间改读 `refreshAtMs`（5.33/5.39 内部型），旧 HTTP `cycleRefreshMs` 仅作兼容回退（此前只读 cycleRefreshMs，周期包重置时间一直丢失）。
+  - **Magpie**：卡片错误同时认 `card.error` 与 v0.1.6446 新增的 `card.readError`（最新读取失败但保留旧额度时不再被吞成正常；旧数据仍在时按 partial 保留，不丢成 error）。`pool/lane/pin` 等路由/分池增强列疑似跟进，需实际卡回放。
+  - **上报多账号标签归属**：`legacyFromQuotas` 在条目跨多个不同 `poolLabel` 时用 `poolLabel` 作 extras 标签（如 unified-router 各账号余额不再都落成「余额: …」）；单账号多指标（如云知声各赠送项，poolLabel 同为厂商名）仍保留各自指标 label。
+- 回归：[test-commandcode.mjs](../tests/test-commandcode.mjs)（/v1 主路径与 1.96.1 头）、[test-devin.mjs](../tests/test-devin.mjs)（activeAccount 命中/启用/归档门、grant 不跟 env、boundServer/reference 优先级、ACU 窗与 epoch planEnd）、[test-connect-usage.mjs](../tests/test-connect-usage.mjs)（refreshAtMs 周期重置）、[test-magpie-link.mjs](../tests/test-magpie-link.mjs)（readError 保留旧数据）、[test-ingest.mjs](../tests/test-ingest.mjs)（多账号 poolLabel 归属、单账号多指标保留）。
+- Qoder / Qoder 中国版 / ZCode 增设独立 local 联动条目（`via: "local"`，只有本机直取一个来源），与 `ofm-*` 解耦：关闭 OFM 开关不再连带关闭本机直取；`qoder/qodercn/zcode` 路由别名改归独立条目（不再归 `ofm-qodercn` 等），Host/Client 联动表、别名表与 go-panel 同步。
+- 回归：[test-sources.mjs](../tests/test-sources.mjs)（独立 local 来源推导）、[test-go-panel.mjs](../tests/test-go-panel.mjs)（qodercn/zcode 路由归并）、[test-client-ofm.mjs](../tests/test-client-ofm.mjs)（药丸路由解析）。
+
 ## 1.1.7：适配宿主 Core `0.3.0-rc.1`
 
 - 将 DSH Core `0.3.0-rc.1` 加入宿主及核心依赖的 `peerDependencies`，保留原有 0.2.x 范围与 `0.3.0-alpha.1`；不放开其他 `0.3.x` 版本。

@@ -84,6 +84,9 @@ test("WB 顶层完整包按 accountId 匹配，active 独立按 pool.current；�
  assert.equal(a.windows[0].percent, 60);
  assert.equal(a.windows[0].resetsAt, new Date(NOW + 10000).toISOString());
  assert.equal(a.windows.length, 1, "一次性包到期不生成窗口");
+ // 周期包重置时间：内部型 refreshAtMs（5.33/5.39）优先，旧 HTTP cycleRefreshMs 兼容回退（上方 a 窗已覆盖）。
+ const refreshEntry = normalizeWorkBuddy({ plugin: "workbuddy", status: "signed-in", generatedAt: NOW, accountReadings: [{ id: "a", credits: { total: 100, packages: [{ packageName: "月度", remain: 40, size: 100, monthly: true, refreshAtMs: NOW + 20000 }] } }] }, "workbuddy", NOW);
+ assert.equal(refreshEntry.linkedAccounts[0].windows[0].resetsAt, new Date(NOW + 20000).toISOString(), "refreshAtMs 作周期重置时间");
  assert.equal(a.coverage, "complete");
  assert.equal(b.extras[0].value, "125 credits");
   assert.equal(b.coverage, "complete", "批量接口已给出该账号余额，缺少可选积分包不等于额度不完整");

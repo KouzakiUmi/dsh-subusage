@@ -129,6 +129,8 @@ const CASES = [
 	...READBACK_ENTRIES.map(entry => ({ name: `${entry.label} 实读余额形态`, entry })),
 	{ name: 'WorkBuddy 四账号（余额完整、仅当前账号有包明细）', entry: normalizeWorkBuddy({ plugin: 'workbuddy', status: 'signed-in', generatedAt: wbNow, accountReadings: wbRows, pool: { enabled: true, accounts: wbRows.map((row, i) => ({ accountId: row.id, current: i === 3 })) } }, 'workbuddy', wbNow) },
 	{ name: '五账号余额', entry: { providerId: 'loomy', label: 'Loomy', state: 'ok', windows: [], extras: [], coverage: 'complete', freshness: 'fresh', linkedAccounts: [1, 2, 3, 4, 5].map(i => acct(`l${i}`, `账号${i}`, i * 100, 2)) } },
+	// 路由绑定到第三方插件上报额度（ingest:<source>）：药丸按推送快照渲染，密度与内置条目同口径。
+	{ name: '第三方上报（绑定路由）', entry: { providerId: 'ingest:unified-router-quwork', label: 'QuWork 上报', state: 'ok', windows: [window('month', 75)], extras: [{ kind: 'balance', value: '1207.29 积分' }], coverage: 'complete', freshness: 'fresh' } },
 	{
 		// Magpie 聚合卡：按 provider 分组平铺；组数超预算时非焦点组折叠（summary 仍带组名与数量）。
 		name: 'Magpie 三渠道分组',

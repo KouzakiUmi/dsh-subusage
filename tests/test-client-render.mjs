@@ -89,6 +89,27 @@ assert.equal(renderWrapper("zai-coding-cn").props.providerId, "zai-coding-cn", "
 mappingVisibility.manualMatching = false;
 assert.equal(renderWrapper("custom-kimi"), null);
 assert.equal(renderWrapper("xiaomi-token-plan-cn").props.providerId, "xiaomi-token-plan-cn");
+// 路由绑定到第三方插件上报额度（ingest:<source>）：药丸认得 ingest 目标，显示名取推送方 label。
+{
+	hooks = [];
+	const ingestSettings = { visibility: { manualMatching: true }, routeBindings: { "unified-router-quwork": { targetId: "ingest:unified-router-quwork" } }, ingest: { sources: [{ source: "unified-router-quwork", label: "QuWork 上报" }] } };
+	const renderIngest = (settings) => component({
+		store: { subscribe: () => () => {}, getSnapshot: () => ({ current: { provider: "unified-router-quwork" } }) },
+		usageStore: { subscribe: () => () => {}, getSnapshot: () => ({ settings }) },
+		readEntry, t: (key) => key, getLocale: () => "zh"
+	});
+	const bound = renderIngest(ingestSettings);
+	assert.ok(bound, "ingest 绑定路由要出药丸");
+	assert.equal(bound.props.providerId, "ingest:unified-router-quwork");
+	assert.equal(bound.props.label, "QuWork 上报", "药丸显示推送方自报名");
+	const missing = renderIngest({ ...ingestSettings, ingest: { sources: [] } });
+	assert.ok(missing, "源暂缺席仍出药丸（Host 回 error 条目）");
+	assert.equal(missing.props.label, "unified-router-quwork", "缺席时退回源名");
+	// 绑定编辑器目标下拉要列出上报源。
+	stateValues = ["", ""]; stateIndex = 0;
+	const block = plugin.__test.RouteBindingsBlock({ result: { settings: { routeBindings: {}, instances: [], ingest: { sources: [{ source: "relay-x", label: "Relay X" }] } }, availableProviders: ["relay-route"] }, text: (cn) => cn, busy: false, saveRouteBindings: async () => true, getLocale: () => "zh" });
+	assert.ok(JSON.stringify(block).includes("ingest:relay-x"), "路由绑定目标含第三方上报源");
+}
 mappingVisibility = {};
 const pill = renderWrapper("xiaomi-token-plan-cn");
 function renderPill(entry, open = false, failed = null, failState) {

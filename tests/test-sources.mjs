@@ -28,6 +28,10 @@ const now = Date.parse("2026-11-16T12:00:00+08:00");
 	// OFM 原生条目：主来源组是「本机直取 + OFM」。
 	sourced("ofm-raccoon", ["local", "ofm"], ["local", "ofm"]);
 	sourced("ofm-qodercn", ["local", "ofm"], ["local", "ofm"]);
+	// 独立 local 联动项：只有本机直取一个来源，与 ofm-* 解耦（关 OFM 不连带关直取）。
+	sourced("qoder", ["local"], ["local"]);
+	sourced("qodercn", ["local"], ["local"]);
+	sourced("zcode", ["local"], ["local"]);
 	// Antigravity 在 OFM 覆盖范围外，两个提供方通道算同一个 plugin 来源。
 	sourced("antigravity", ["plugin"], ["plugin"]);
 	sourced("magpie", ["magpie"], ["magpie"]);

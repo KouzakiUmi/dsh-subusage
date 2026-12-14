@@ -62,7 +62,7 @@ export function html(tree) {
  assert.equal(entry.visible, true, '关闭 Antigravity 不得关闭 OFM');
  assert.equal(calls[1][0], 'readLinked');
  assert.equal(calls.filter(c => c[0] === 'refresh').length, 0);
-  for (const [route, id] of [['raccoon', 'raccoon'], ['loomy', 'loomy'], ['qoder', 'ofm-qoder'], ['qodercn', 'ofm-qodercn'], ['gemini', 'ofm-gemini'], ['trae', 'trae'], ['trae-global', 'trae-global'], ['workbuddy', 'workbuddy'], ['workbuddy-global', 'workbuddy-global']]) {
+  for (const [route, id] of [['raccoon', 'raccoon'], ['loomy', 'loomy'], ['qoder', 'qoder'], ['qodercn', 'qodercn'], ['zcode', 'zcode'], ['gemini', 'ofm-gemini'], ['trae', 'trae'], ['trae-global', 'trae-global'], ['workbuddy', 'workbuddy'], ['workbuddy-global', 'workbuddy-global']]) {
   const hooks = new Hooks(); const props = { store: { subscribe: () => () => {}, getSnapshot: () => ({ status: 'ready', current: { provider: route } }) }, usageStore, readEntry: id => usageStore.reader(id, true), t, getLocale: () => 'zh' };
   const tree = hooks.render(api.SubusagePillEntry, props); assert.equal(tree.props.providerId, id); hooks.dispose();
  }
