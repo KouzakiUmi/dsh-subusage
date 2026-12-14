@@ -2,7 +2,7 @@
 
 ## 1. 开发基线
 
-目标 API 为 DeepSeek Harness `0.2.x` 公开扩展面，peer 范围为 `>=0.2.0-rc.1 <0.2.1-0 || >=0.2.1-0 <0.2.2-0 || >=0.2.2-0 <0.2.3-0 || >=0.2.3-0 <0.3.0-0`（逐 minor 分支各自带预发布标签，否则该档的预发布 Core 被静默排除）。范围声明与真实运行验证分别记录。本项目是树外 Host/Client bundle，`cordis.patch.yml` 插入 `subusage`，不修改核心、安装树或 ASAR；只依赖公开服务与核心包公开导出，不依赖桌面壳版本。
+目标 API 为 DeepSeek Harness `0.2.x` 公开扩展面及已核对的 `0.3.0` 预发布版，peer 范围为 `>=0.2.0-rc.1 <0.2.1-0 || >=0.2.1-0 <0.2.2-0 || >=0.2.2-0 <0.2.3-0 || >=0.2.3-0 <0.3.0-0 || 0.3.0-alpha.1 || 0.3.0-rc.1`（逐 minor 分支各自带预发布标签，否则该档的预发布 Core 被静默排除；`0.3.x` 只按精确版本逐个放行）。范围声明与真实运行验证分别记录。本项目是树外 Host/Client bundle，`cordis.patch.yml` 插入 `subusage`，不修改核心、安装树或 ASAR；只依赖公开服务与核心包公开导出，不依赖桌面壳版本。
 
 当前架构见 [架构总览](architecture.md)，提供方插件接口与可核对的版本见 [契约核查](plugin-contracts.md)。本地回归、源码核查、安装后联调分别记录。
 
@@ -354,6 +354,8 @@ node scripts/render-market-screenshots.mjs
 **最后验证汇总**：Core `0.2.2-rc.1`，日期 `2026-11-06`（本机 Desktop Core 日常实机运行 + 全量回归 + 核心包公开导出静态核对；**未**做六步安装闭环，也**未**重跑离线浏览器像素检查）；上一轮完整验收为 Core `0.2.1-alpha.2`、`2026-10-11`（日常实机运行 + 离线浏览器检查 + 全量回归）；在线接口与真实账号的最近一轮实测见 0.10.10/0.10.11 各节。打开设置页的首次读取自 0.13.0 起是 `readSettings()`（`read({providerIds:[], force:false})`，只读本机元数据、不查询任何额度端点），各提供商按需加载；整页开关在拿到 revision 前保持禁用，上限为 Client 20 秒 RPC deadline。
 
 **2026-11-05 静态核对（不计入实机验证）**：本机宿主 Core `0.2.2-rc.1`，四个核心包的 7 个公开导出与 client 基座模块逐一核对仍在，`slots` 服务由 `dsh-cordis-client-runner` 提供；`npm run check` 全通过。但插件未安装到该 Core 的 web profile，没有安装 / 启动 / 设置页 / 药丸 / 工具查询的实机闭环，因此 `dshReleases["0.2.2-rc.1"]` 保持 `unknown`，README「最后验证日期」不变。另移除 `dsh.client.inject` 里在 0.2.2 安装树已不存在的 `@deepseek-ai/dsh-client-ui-slots`（信息性名单，Cordis 服务 inject 仍保留 `slots`）。
+
+**2026-12-14 静态核对（不计入实机验证）**：本机宿主 Core `0.3.0-rc.1`（手机引擎，`Runtime.getVersion` 实测）。`0.3.0-alpha.1` 之后升级指南的唯一破坏项是移除 `client-ui-rewind`，本插件不使用；四个核心包的 7 个公开导出在 rc.1 安装树实际导入核对全部仍在。peer 范围追加 `|| 0.3.0-rc.1`（保留 `0.3.0-alpha.1`），semver 实测旧范围对 `0.3.0-rc.1` 为 `false`、新范围为 `true`；`npm run check` 全通过。插件未安装到该 Core 的 web profile，没有安装 / 设置页 / 药丸 / 工具查询的实机闭环，因此 `dshReleases` 不新增、README「最后验证日期」不变。
 
 ### 0.10.0 → 0.10.1 验证记录：火山方舟全面覆盖、额度查询 API、RPC 版本窗口期与设置页排序
 

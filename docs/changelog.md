@@ -2,6 +2,12 @@
 
 以下按发布版本保留当时的功能与验证记录。旧版本的导航、登录方案及兼容性描述不代表当前行为；当前使用方法见 [README](../README.md)。
 
+## 1.1.7：适配宿主 Core `0.3.0-rc.1`
+
+- 将 DSH Core `0.3.0-rc.1` 加入宿主及核心依赖的 `peerDependencies`，保留原有 0.2.x 范围与 `0.3.0-alpha.1`；不放开其他 `0.3.x` 版本。
+- 升级指南核对：`0.3.0-alpha.1` → `0.3.0-rc.1` 的唯一破坏项是移除 `@deepseek-ai/dsh-client-ui-rewind`（`ctx.rewind` 服务与 rewind Remote），本插件不使用；四个核心包的 7 个公开导出（`defineTool`、`RemoteError`、`TypertRemoteService`、`credentialKey`、`credentialRef`、`isCredentialRefName`、`launchEnvironmentOf`）在 rc.1 安装树逐一实际导入核对，全部仍在。
+- 验证：semver 实测旧范围对 `0.3.0-rc.1` 判 `false`、新范围判 `true`；`npm run check` 全量离线回归与发布清单检查通过。未验证该版本的桌面界面或实际账号额度查询，`dshReleases` 未新增实机兼容记录。
+
 ## 1.1.6：适配宿主 Core `0.3.0-alpha.1`
 
 - 将 DSH Core `0.3.0-alpha.1` 加入宿主及核心依赖的 `peerDependencies`，保留原有 0.2.x 范围；不放开其他 `0.3.x` 版本。
