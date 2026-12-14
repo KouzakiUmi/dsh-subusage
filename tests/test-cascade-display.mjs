@@ -30,7 +30,9 @@ const host = await loadHostModule();
 
 // ── [2] go-panel：连坐行带剩余，且只有连坐时标题不说「还剩多少」 ──────────────
 {
-	const code = readFileSync(new URL("../lib/go-panel.js", import.meta.url), "utf8");
+	const code = readFileSync(new URL("../lib/go-panel.js", import.meta.url), "utf8")
+		// data: 模块无法解析相对说明符，把 wire 层纯函数的依赖指成绝对 file URL。
+		.replace('"./quota-entry.js"', JSON.stringify(new URL("../lib/quota-entry.js", import.meta.url).href));
 	const mod = await import(`data:text/javascript;base64,${Buffer.from(code).toString("base64")}`);
 	const { goPanelData } = mod;
 	const words = mod.goPanelWords ? mod.goPanelWords("zh") : { left: "剩余", blocked: "连带限流", limited: "已限流" };

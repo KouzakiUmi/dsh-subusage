@@ -5,7 +5,7 @@ import { readFileSync } from "node:fs";
 import vm from "node:vm";
 import { loadHostModule } from "./helpers.mjs";
 import { canonicalizeEntry } from "../lib/quota-entry.js";
-import { goPanelData, goPanelModel, goPanelProviderName, goPanelUsageId, goPanelView, goPanelWords, ROUTE_USAGE_ID, LINKED_LABELS } from "../lib/go-panel.js";
+import { goPanelData, goPanelModel, goPanelMoney, goPanelProviderName, goPanelUsageId, goPanelView, goPanelWords, ROUTE_USAGE_ID, LINKED_LABELS } from "../lib/go-panel.js";
 
 const host = await loadHostModule();
 const words = goPanelWords("zh-CN");
@@ -113,6 +113,21 @@ assert.equal(goPanelProviderName("nope", host.PROVIDERS, "zh"), "nope");
 	const data = goPanelData({ usageId: "ofm-raccoon", name: "小浣熊 · OFM", model: "m" }, entry, { locale: "zh" });
 	assert.equal(data.caption, "账户 账号乙");
 	assert.match(data.headline, /6300/, "激活行的余额作标题");
+}
+{
+	// 账户余额是「保留服务器精度」的长小数串（DSH AccountWallet.balance，实测
+	// `9.358985480000000000 CNY`）：面板只收敛显示精度，不能把它画成两行；kind 用本地化
+	// 文案，标题行已经用过的余额明细不再重复。
+	const entry = { providerId: "deepseek-account", state: "ok", windows: [], extras: [{ kind: "balance", value: "9.358985480000000000 CNY" }, { kind: "plan", value: "按量计费" }] };
+	const money = goPanelData({ usageId: "deepseek-account", name: "DeepSeek 账号", model: "deepseek-flash" }, entry, { locale: "zh" });
+	assert.equal(money.headline, "余额 9.36 CNY");
+	assert.deepEqual(money.extras, [{ label: "套餐", value: "按量计费" }], "标题行用的余额行不重复，其余明细照常保留");
+	const only = goPanelData({ usageId: "deepseek-account", name: "DeepSeek 账号", model: "deepseek-flash" }, { ...entry, extras: [entry.extras[0]] }, { locale: "zh" });
+	assert.deepEqual(only.extras, [], "只有余额时明细不重复");
+	assert.equal(goPanelMoney("9.358985480000000000 CNY"), "9.36 CNY");
+	assert.equal(goPanelMoney("42.50 CNY"), "42.50 CNY", "两位以内小数原样保留");
+	assert.equal(goPanelMoney("6300 积分"), "6300 积分", "整数金额不动");
+	assert.equal(goPanelMoney("不限量"), "不限量", "非金额文本不改写");
 }
 {
 	// 查询失败与「还没有模型路由记录」分开。

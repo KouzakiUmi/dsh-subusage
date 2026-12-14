@@ -2,6 +2,12 @@
 
 以下按发布版本保留当时的功能与验证记录。旧版本的导航、登录方案及兼容性描述不代表当前行为；当前使用方法见 [README](../README.md)。
 
+## 1.1.10：修复 Go 原生面板余额显示
+
+- 修复 Go 原生面板（对话详情「插件」页）的余额显示。DSH 账号服务的 `AccountWallet.balance` 是「保留服务器精度」的十进制串（实测 `9.358985480000000000 CNY`），面板原样输出会把金额栏挤成两行、标题行也跟着变成一长串数字。现在 Host 侧只有 `lib/quota-entry.js` 的 `formatAmountText()` 一份实现：只收敛**显示精度**（超过两位小数才四舍五入到分），状态判定与告警阈值仍用未四舍五入的原始数值；`amountText()`（wire 层 legacy 派生）与 Go 面板都走它，Client 药丸因不能引 Node 模块仍保留自己的 `formatBalanceValue`，口径一致。
+- 同一面板不再露内部 kind 名：上游没给 `label` 时按 kind 本地化（`balance` → 「余额 / Balance」）。标题行已经用余额作答时，明细里同一条不再重复画一遍（Go 面板没有折叠，重复即噪音），其余明细照常保留。
+- 回归：[test-go-panel.mjs](../tests/test-go-panel.mjs) 新增长小数收敛、两位以内小数原样、整数与非金额文本不改写、kind 本地化与余额行去重断言；[test-cascade-display.mjs](../tests/test-cascade-display.mjs) 的 data URL 动态加载补上 wire 层依赖的绝对路径。
+
 ## 1.1.9：适配宿主 Core `0.3.0-rc.2`
 
 - 在五个 DSH 核心 peer 中精确追加 RC2，保留 RC1、Alpha.1 及原有 0.2.x 范围。
