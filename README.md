@@ -8,7 +8,7 @@
 
 [![npm](https://img.shields.io/npm/v/dsh-subusage?color=3b82f6&label=npm)](https://www.npmjs.com/package/dsh-subusage)
 [![license](https://img.shields.io/badge/license-MIT-64748b)](#license--security--许可与安全)
-[![DSH Core](https://img.shields.io/badge/DSH_Core-0.2.x-64748b)](#compatibility--兼容性)
+[![DSH Core](https://img.shields.io/badge/DSH_Core-0.2.x--0.3.x-64748b)](#compatibility--兼容性)
 
 [快速开始](#快速开始) · [功能预览](#功能预览) · [支持清单](#支持的数据--supported-data) · [兼容插件](#兼容的插件与路由) · [手动匹配](#手动匹配-provider) · [凭据指引](docs/credentials.md)
 
@@ -18,7 +18,7 @@
 
 </div>
 
-> **1.1.3**：适配宿主 Core `0.2.3-alpha.3`（peer 范围补 `0.2.3` 分支，该版本此前会被判为不兼容）。详见 [更新记录](docs/changelog.md)。
+> **1.1.12**：Core `0.3.x` 整支兼容（peer 范围 `>=0.3.0-0 <0.4.0-0`，不再逐个 pin rc；此前每次 Core rc 更新插件都会失效）。详见 [更新记录](docs/changelog.md)。
 >
 > **版本间可能出现 bug**——发现异常请[回报 issue](https://github.com/KouzakiUmi/dsh-subusage/issues)。报告/药丸缺数据时会写 `omitted` 计数或读取失败原因，不把未知当充足；数字只作参考，不是计费依据。
 
@@ -296,16 +296,16 @@ OFM 全渠道查询可传 `providers: ["ofm"]`。独立 Trae、WorkBuddy 及 OFM
 
 | 项目 | 值 | 来源 |
 |---|---|---|
-| 核心 peer 范围 | `@deepseek-ai/dsh` 及各核心包均为 `>=0.2.0-rc.1 <0.2.1-0 \|\| >=0.2.1-0 <0.2.2-0 \|\| >=0.2.2-0 <0.2.3-0 \|\| >=0.2.3-0 <0.3.0-0 \|\| 0.3.0-alpha.1 \|\| 0.3.0-rc.1 \|\| 0.3.0-rc.2` | [`package.json`](package.json) 的 `peerDependencies` |
+| 核心 peer 范围 | `@deepseek-ai/dsh` 及各核心包均为 `>=0.2.0-rc.1 <0.2.1-0 \|\| >=0.2.1-0 <0.2.2-0 \|\| >=0.2.2-0 <0.2.3-0 \|\| >=0.2.3-0 <0.3.0-0 \|\| >=0.3.0-0 <0.4.0-0` | [`package.json`](package.json) 的 `peerDependencies` |
 | Node.js | `>=22.19.0` | `engines` 与 `dsh.compatibility.node` |
 
 | 已验证的 Core 版本 | `0.2.0-rc.2`、`0.2.1-alpha.1`、`0.2.1-alpha.2`、`0.2.2-rc.1` | 实机运行；逐版本状态与验证方式见 `dsh.compatibility.dshReleases` |
 | 最后验证日期 | `2026-11-06` | [开发与验证说明](https://github.com/KouzakiUmi/dsh-subusage/blob/main/docs/development.md) |
 
-> **范围里每个 `||` 分支都不是冗余。** node-semver 只有在范围中**某个比较符与该版本的 `major.minor.patch` 元组完全一致、且自身带预发布标签**时，才放行预发布版本。所以 `>=0.2.0-rc.1 <0.3.0-0` 这种看起来覆盖 0.2.x 的写法会**静默排除** `0.2.1-alpha.1`，而 `… \|\| >=0.2.1-0 <0.3.0-0` 又会排除 `0.2.2-rc.1`（2026-11-06 用 semver 7.7.3 实测：该版本旧范围 `false`、补上 `>=0.2.2-0 <0.3.0-0` 后 `true`）。必须为每个 minor 元组各写一个带预发布标签的下界；Core 升 0.2.4 或 0.3.x 时按同样规则补分支（`0.2.3-alpha.3` 已按此规则补 `>=0.2.3-0 <0.3.0-0` 分支），不要放宽成单分支。
+> **范围里每个 `||` 分支都不是冗余。** node-semver 只有在范围中**某个比较符与该版本的 `major.minor.patch` 元组完全一致、且自身带预发布标签**时，才放行预发布版本。所以 `>=0.2.0-rc.1 <0.3.0-0` 这种看起来覆盖 0.2.x 的写法会**静默排除** `0.2.1-alpha.1`，而 `… \|\| >=0.2.1-0 <0.3.0-0` 又会排除 `0.2.2-rc.1`（2026-11-06 用 semver 7.7.3 实测：该版本旧范围 `false`、补上 `>=0.2.2-0 <0.3.0-0` 后 `true`）。必须为每个 minor 元组各写一个带预发布标签的下界（0.2.x 各窗口保留此规则）。**0.3.x 自 1.1.12 起整支放行** `>=0.3.0-0 <0.4.0-0`：精确 pin rc 让每次 Core 更新都使插件失效（rc.3 实测被拒）；DSH 启动器实际用 `includePrerelease: true` 判定，窗口内任意补丁的预发布也放行，`-0` 下界同时保住 plain semver 对 `0.3.0-*` 的覆盖。`0.4.0` 起按新分支核对后再放行。
 
 
-`0.3.0-alpha.1`、`0.3.0-rc.1` 与 `0.3.0-rc.2` 已通过宿主版本判定，未覆盖桌面界面或实际账号调用。`dsh.compatibility.dshReleases` 记录有实机证据的 Core 版本，与 `peerDependencies` 的可安装范围分别维护。`0.2.2-rc.5` 已从当前 Profile 清单确认，尚未完成该版本的额度查询及 GUI 联调。运行验证与历史记录见 [开发与验证说明](docs/development.md)。本插件通过 `cordis.patch.yml` 安装 Host / Client，不修改 DSH 核心。
+`0.3.x` 整支（含 `0.3.0-alpha.1` 至任意 rc 与正式版）已通过宿主版本判定；`0.3.0-rc.3` 已做核心包导出与 client 基座静态核对（`dshReleases` 记 `unknown`），实机 GUI 验收待安装重启后。`dsh.compatibility.dshReleases` 记录有实机证据的 Core 版本，与 `peerDependencies` 的可安装范围分别维护。`0.2.2-rc.5` 已从当前 Profile 清单确认，尚未完成该版本的额度查询及 GUI 联调。运行验证与历史记录见 [开发与验证说明](docs/development.md)。本插件通过 `cordis.patch.yml` 安装 Host / Client，不修改 DSH 核心。
 
 ## Install / 安装
 

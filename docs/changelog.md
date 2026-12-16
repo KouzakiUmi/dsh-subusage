@@ -2,6 +2,13 @@
 
 以下按发布版本保留当时的功能与验证记录。旧版本的导航、登录方案及兼容性描述不代表当前行为；当前使用方法见 [README](../README.md)。
 
+## 1.1.12：Core 0.3.x 整支兼容（不再逐个 pin rc）
+
+- 修复「每次 Core 更新插件就失效」：1.1.7~1.1.11 对 `0.3.0` 预发布只按精确版本逐个放行（`0.3.0-alpha.1 || 0.3.0-rc.1 || 0.3.0-rc.2`），宿主升到 `0.3.0-rc.3` 后 peer 判定立即拒绝，`subusage_quota` 工具与药丸/面板全部消失。现在五个核心包的 peer 范围把三段精确 pin 换成整支窗口 `>=0.3.0-0 <0.4.0-0`：0.3.0 的任意 alpha/rc、0.3.0 正式版与后续 0.3.x 补丁都不再需要插件发版跟进；`0.4.0` 起仍按新分支核对后放行。
+- 判定依据实测：DSH 启动器 `dsh-app-boot` 的 `evaluatePluginCompatibility` 用 `semver.satisfies(..., { includePrerelease: true })`，窗口内任意补丁元组的预发布（如未来的 `0.3.1-rc.1`）在加载判定时也放行；0.2.x 保留逐 minor 带预发布下界的窗口，继续覆盖 plain semver 消费方。semver 7.8.6 实测：旧范围对 `0.3.0-rc.3` 为 `false`，新范围 plain 与 includePrerelease 均 `true`；`0.4.0-rc.1`/`0.4.0` 均 `false`；0.2.x 历史版本判定不变。
+- rc.3 表面核对：四个核心包 7 个公开导出（`defineTool`、`RemoteError`、`TypertRemoteService`、`credentialKey`、`credentialRef`、`isCredentialRefName`、`launchEnvironmentOf`）与 6 个 client inject 基座包在 rc.3 安装树逐一确认仍在；安装树无 `docs/upgrade-guide` 目录，rc.2→rc.3 无指南可查，按导出核对 + 全量回归取证。`dshReleases` 新增 `0.3.0-rc.3: unknown`（静态核对，实机 GUI 验收待安装重启后）。
+- 回归：[test-peer-range.mjs](../tests/test-peer-range.mjs) 守住 `>=0.3.0-0` 下界、`<0.4.0-0` 上界，并禁止回退到 0.3.0 精确预发布 pin；`npm run check` 全量通过。
+
 ## 1.1.11：金额照实显示（不再两位舍入）
 
 - 改正 1.1.10 的过度收敛：把 `9.358985480000000000 CNY` 显示成 `9.36 CNY` 看似整齐，但那是改写读数。现在 `formatAmountText()` 只去掉服务器精度的尾随零——`9.358985480000000000 CNY` → `9.35898548 CNY`；两位以内照上游原文（`42.50 CNY` 仍是 `42.50`）；真实有效小数超过 8 位才收敛（那是浮点噪音，不是读数）。状态判定与告警阈值始终用原始数值。

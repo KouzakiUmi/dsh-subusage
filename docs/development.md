@@ -2,7 +2,7 @@
 
 ## 1. 开发基线
 
-目标 API 为 DeepSeek Harness `0.2.x` 公开扩展面及已核对的 `0.3.0` 预发布版，peer 范围为 `>=0.2.0-rc.1 <0.2.1-0 || >=0.2.1-0 <0.2.2-0 || >=0.2.2-0 <0.2.3-0 || >=0.2.3-0 <0.3.0-0 || 0.3.0-alpha.1 || 0.3.0-rc.1 || 0.3.0-rc.2`（逐 minor 分支各自带预发布标签，否则该档的预发布 Core 被静默排除；`0.3.x` 只按精确版本逐个放行）。范围声明与真实运行验证分别记录。本项目是树外 Host/Client bundle，`cordis.patch.yml` 插入 `subusage`，不修改核心、安装树或 ASAR；只依赖公开服务与核心包公开导出，不依赖桌面壳版本。
+目标 API 为 DeepSeek Harness `0.2.x` 公开扩展面及 `0.3.x` 整支（含预发布），peer 范围为 `>=0.2.0-rc.1 <0.2.1-0 || >=0.2.1-0 <0.2.2-0 || >=0.2.2-0 <0.2.3-0 || >=0.2.3-0 <0.3.0-0 || >=0.3.0-0 <0.4.0-0`（0.2.x 逐 minor 分支各自带预发布标签，否则该档的预发布 Core 被 plain semver 静默排除；`0.3.x` 自 1.1.12 起整支放行，不再逐个精确 pin——精确 pin 让每次 Core rc 更新都使插件失效，rc.3 实测被拒）。范围声明与真实运行验证分别记录。本项目是树外 Host/Client bundle，`cordis.patch.yml` 插入 `subusage`，不修改核心、安装树或 ASAR；只依赖公开服务与核心包公开导出，不依赖桌面壳版本。
 
 当前架构见 [架构总览](architecture.md)，提供方插件接口与可核对的版本见 [契约核查](plugin-contracts.md)。本地回归、源码核查、安装后联调分别记录。
 
@@ -104,6 +104,8 @@ DSH Go 的会话详情显示 `dshGo.panel("usage", …)` 原生面板；Go 网�
 
 
 **peer 逐 minor 分支规则**：`>=0.2.0-rc.1 <0.2.1-0 || >=0.2.1-0 <0.2.2-0 || >=0.2.2-0 <0.2.3-0 || >=0.2.3-0 <0.3.0-0`。node-semver 只在**某个比较符与目标版本的 `major.minor.patch` 元组完全一致、且自身带预发布标签**时才放行预发布版本，所以单分支 `>=0.2.0-rc.1 <0.3.0-0` 会**静默排除** `0.2.1-alpha.x`（0.8.1~0.10.7 的历史教训——当时靠 DSH 安装链路不阻断 peer 才没出事），两分支 `… || >=0.2.1-0 <0.3.0-0` 又会排除 `0.2.2-rc.1`。2026-11-06 在本机用 semver 7.7.3 实测：`0.2.2-rc.1` 旧范围 `false`、新范围 `true`，其余版本（0.2.0-rc.1/rc.2、0.2.1-alpha.1/alpha.2、0.2.2）判定不变，`0.3.0-0`/`0.3.0` 仍排除。必须为每个 minor 元组各写一个带预发布标签的下界；Core 升 0.2.4 或 0.3.x 且 API 面未变时，按同样规则新增 `>=0.2.4-0 <0.3.0-0` / `>=0.3.0-0 <0.4.0-0` 分支（`0.2.3-alpha.3` 已补 `>=0.2.2-0 <0.2.3-0 || >=0.2.3-0 <0.3.0-0`：本机 semver 7.7.2 实测旧范围对 `0.2.3-alpha.3` 为 `false`、新范围为 `true`），而不是放宽成单分支。`tests/test-peer-range.mjs` 守住这条规则（纯文本核对，不引入 semver 依赖）。
+
+**0.3.x 整支放行（1.1.12 起，2026-12-17 用户决策）**：`>=0.3.0-0 <0.4.0-0` 取代 `0.3.0-alpha.1 || 0.3.0-rc.1 || 0.3.0-rc.2` 三段精确 pin。精确 pin 的代价是每次 Core rc 更新插件立即被拒（本机 rc.3 实测：`subusage_quota` 工具消失、面板/药丸不注册）。DSH 启动器的实际判定在 `dsh-app-boot` `evaluatePluginCompatibility`：`semver.satisfies(runtimeVersion, range, { includePrerelease: true })`（另有 `range === runtimeVersion` 精确串短路），**预发布不受元组限制**——窗口内任意补丁的预发布（如未来 `0.3.1-rc.1`）加载判定也放行；plain semver 消费方仍受元组规则约束，故 0.2.x 保留逐 minor 带预发布下界的窗口、0.3 窗口的 `-0` 下界覆盖 `0.3.0-*` 全部预发布。semver 7.8.6 实测矩阵（plain / includePrerelease）：`0.3.0-rc.3`、`0.3.0-rc.9`、`0.3.0`、`0.3.1` 均 true/true；`0.3.1-rc.1` false/true；`0.4.0-rc.1`、`0.4.0`、`0.1.9` 均 false/false；0.2.x 历史版本（0.2.0-rc.1/rc.2、0.2.1-alpha.1/alpha.2、0.2.2-rc.1、0.2.3-alpha.3、0.2.3）判定不变。`0.4.0` 起按新分支核对后再放行，不提前放宽。`tests/test-peer-range.mjs` 守住 `>=0.3.0-0` 下界与 `<0.4.0-0` 上界，并禁止回退到 0.3.0 精确预发布 pin。
 
 **`dsh.compatibility.dshReleases` 是实测证据记录，不是依赖声明**。标 `compatible` 的标准是有实机运行证据：六步闭环（install→dump-config→start→api-smoke→ui-readback→uninstall→rollback）**或**日常实机运行 + 核心包静态核对；无证据一律 `unknown`，没有证据不猜。当前证据：`0.2.1-alpha.1` 六步闭环（0.10.8）；`0.2.1-alpha.2` 日常实机运行（Desktop Core，0.10.8~0.10.11）；`0.2.0-rc.2` 被 v0.1.0~v0.3.0 三个发布版本精确锁定运行；`0.2.0-rc.1` 无直接记录，维持 `unknown`；`0.2.2-rc.1` 日常实机运行（本机 Desktop Core `0.2.2-rc.1`，DSH NEXT 2.0.22-next：药丸与弹层渲染、设置页、`subusage_quota` 查询均正常）+ 核心包公开导出静态核对，标 `compatible`——注意这里与上游 0.24.3 的取值不同（上游只有静态核对、记 `unknown`），本仓库按本机实机运行证据取值。`dsh.client.inject` 里的 `@deepseek-ai/dsh-client-ui-slots` 已按 0.2.2 安装树清理（信息性名单；Cordis 服务层面的 `slots` 注入不变，UI 仍全走 slots）。
 
@@ -356,6 +358,8 @@ node scripts/render-market-screenshots.mjs
 **2026-11-05 静态核对（不计入实机验证）**：本机宿主 Core `0.2.2-rc.1`，四个核心包的 7 个公开导出与 client 基座模块逐一核对仍在，`slots` 服务由 `dsh-cordis-client-runner` 提供；`npm run check` 全通过。但插件未安装到该 Core 的 web profile，没有安装 / 启动 / 设置页 / 药丸 / 工具查询的实机闭环，因此 `dshReleases["0.2.2-rc.1"]` 保持 `unknown`，README「最后验证日期」不变。另移除 `dsh.client.inject` 里在 0.2.2 安装树已不存在的 `@deepseek-ai/dsh-client-ui-slots`（信息性名单，Cordis 服务 inject 仍保留 `slots`）。
 
 **2026-12-14 静态核对（不计入实机验证）**：本机宿主 Core `0.3.0-rc.1`（手机引擎，`Runtime.getVersion` 实测）。`0.3.0-alpha.1` 之后升级指南的唯一破坏项是移除 `client-ui-rewind`，本插件不使用；四个核心包的 7 个公开导出在 rc.1 安装树实际导入核对全部仍在。peer 范围追加 `|| 0.3.0-rc.1`（保留 `0.3.0-alpha.1`），semver 实测旧范围对 `0.3.0-rc.1` 为 `false`、新范围为 `true`；`npm run check` 全通过。插件未安装到该 Core 的 web profile，没有安装 / 设置页 / 药丸 / 工具查询的实机闭环，因此 `dshReleases` 不新增、README「最后验证日期」不变。
+
+**2026-12-17 静态核对（不计入实机验证）**：本机宿主 Core `0.3.0-rc.3`（手机引擎，`Runtime.getVersion` 实测）。1.1.11 的精确 pin 止于 rc.2，插件在 rc.3 被拒（本轮工具清单无 `subusage_quota`）。四个核心包 7 个公开导出在 rc.3 安装树实际导入核对全部仍在，6 个 `dsh.client.inject` 基座包目录逐一确认存在；安装树无 `docs/upgrade-guide` 目录，rc.2→rc.3 无升级指南可查，按导出核对 + 全量回归取证。peer 范围改为 0.3 整支窗口（见上「0.3.x 整支放行」节），semver 7.8.6 实测旧范围对 `0.3.0-rc.3` 为 `false`、新范围 plain 与 includePrerelease 均 `true`；`npm run check` 全通过。`dshReleases` 新增 `0.3.0-rc.3: unknown`（静态核对；实机 GUI 验收待 1.1.12 安装并重启后），README「最后验证日期」不变。
 
 ### 0.10.0 → 0.10.1 验证记录：火山方舟全面覆盖、额度查询 API、RPC 版本窗口期与设置页排序
 
