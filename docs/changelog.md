@@ -2,6 +2,12 @@
 
 以下按发布版本保留当时的功能与验证记录。旧版本的导航、登录方案及兼容性描述不代表当前行为；当前使用方法见 [README](../README.md)。
 
+## 1.1.11：金额照实显示（不再两位舍入）
+
+- 改正 1.1.10 的过度收敛：把 `9.358985480000000000 CNY` 显示成 `9.36 CNY` 看似整齐，但那是改写读数。现在 `formatAmountText()` 只去掉服务器精度的尾随零——`9.358985480000000000 CNY` → `9.35898548 CNY`；两位以内照上游原文（`42.50 CNY` 仍是 `42.50`）；真实有效小数超过 8 位才收敛（那是浮点噪音，不是读数）。状态判定与告警阈值始终用原始数值。
+- **插件报告同步**：`formatQuotaText`（`subusage_quota` 的文本）与 `canonicalizeEntry()` 收编后的 legacy extras 都走同一收敛，`balance: 7.5788698000000000 CNY` 不再出现在工具结果里；结构数值（`quotas[].amount`）派生的金额文本同样照实。Client 药丸的 `formatBalanceValue` 保持同规则（浏览器端不能引 Node 模块）。
+- 回归：[test-go-panel.mjs](../tests/test-go-panel.mjs) 与 [test-balance-modes.mjs](../tests/test-balance-modes.mjs) 的断言改为新口径（`余额 9.35898548 CNY`、`¥49.99890398`），并保留「阈值按原始金额判定」的断言；`npm run check` 全量通过。
+
 ## 1.1.10：修复 Go 原生面板余额显示
 
 - 修复 Go 原生面板（对话详情「插件」页）的余额显示。DSH 账号服务的 `AccountWallet.balance` 是「保留服务器精度」的十进制串（实测 `9.358985480000000000 CNY`），面板原样输出会把金额栏挤成两行、标题行也跟着变成一长串数字。现在 Host 侧只有 `lib/quota-entry.js` 的 `formatAmountText()` 一份实现：只收敛**显示精度**（超过两位小数才四舍五入到分），状态判定与告警阈值仍用未四舍五入的原始数值；`amountText()`（wire 层 legacy 派生）与 Go 面板都走它，Client 药丸因不能引 Node 模块仍保留自己的 `formatBalanceValue`，口径一致。

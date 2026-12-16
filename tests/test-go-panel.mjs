@@ -120,11 +120,11 @@ assert.equal(goPanelProviderName("nope", host.PROVIDERS, "zh"), "nope");
 	// 文案，标题行已经用过的余额明细不再重复。
 	const entry = { providerId: "deepseek-account", state: "ok", windows: [], extras: [{ kind: "balance", value: "9.358985480000000000 CNY" }, { kind: "plan", value: "按量计费" }] };
 	const money = goPanelData({ usageId: "deepseek-account", name: "DeepSeek 账号", model: "deepseek-flash" }, entry, { locale: "zh" });
-	assert.equal(money.headline, "余额 9.36 CNY");
+	assert.equal(money.headline, "余额 9.35898548 CNY");
 	assert.deepEqual(money.extras, [{ label: "套餐", value: "按量计费" }], "标题行用的余额行不重复，其余明细照常保留");
 	const only = goPanelData({ usageId: "deepseek-account", name: "DeepSeek 账号", model: "deepseek-flash" }, { ...entry, extras: [entry.extras[0]] }, { locale: "zh" });
 	assert.deepEqual(only.extras, [], "只有余额时明细不重复");
-	assert.equal(goPanelMoney("9.358985480000000000 CNY"), "9.36 CNY");
+	assert.equal(goPanelMoney("9.358985480000000000 CNY"), "9.35898548 CNY", "照实读数，只去掉精度尾随零");
 	assert.equal(goPanelMoney("42.50 CNY"), "42.50 CNY", "两位以内小数原样保留");
 	assert.equal(goPanelMoney("6300 积分"), "6300 积分", "整数金额不动");
 	assert.equal(goPanelMoney("不限量"), "不限量", "非金额文本不改写");

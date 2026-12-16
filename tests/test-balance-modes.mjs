@@ -116,10 +116,12 @@ const entry=value=>({state:"ok",coverage:"complete",freshness:"fresh",windows:[]
 for(const [value,color,short] of [["0.99 CNY","#ef4444","¥0.99"],["1 CNY","#eab308","¥1"],["5 CNY","#22c55e","¥5"],["-1.19 CNY","#ef4444","¥-1.19"],["0.19 USD","#ef4444","$0.19"],["0.2 USD","#eab308","$0.2"],["1 USD","#22c55e","$1"],["0 credits","#ef4444","0 credits"],["0.1 credits","#94a3b8","0.1 credits"],["0 EUR","#ef4444","0 EUR"],["0.5 EUR","#94a3b8","0.5 EUR"],["0","#ef4444","0"],["0.5","#94a3b8","0.5"]]) {
  const st=api.computeStatus(entry(value),args);assert.equal(st.key,"balance");assert.equal(st.color,color,value);assert.equal(st.short,short);assert.ok(st.icon, "余额状态必须有可辨识的图标");
 }
+// 金额照实显示读数：去掉服务器精度的尾随零，不做两位小数舍入（`49.998903980000000` → `49.99890398`）。
 const precise = api.computeStatus(entry("49.998903980000000 CNY"), args);
-assert.equal(precise.short, "¥50");
-assert.equal(precise.title, "balanceLabel 50 CNY");
-assert.equal(api.computeStatus(entry("0.9999 CNY"), args).color, "#ef4444", "显示舍入不能改变低余额阈值");
+assert.equal(precise.short, "¥49.99890398");
+assert.equal(precise.title, "balanceLabel 49.99890398 CNY");
+assert.equal(api.computeStatus(entry("49.998903980000000 CNY"), args).color, "#22c55e", "读数不被截断也不改变阈值档位");
+assert.equal(api.computeStatus(entry("0.9999 CNY"), args).color, "#ef4444", "低余额阈值按原始金额判定");
 const healthy=api.computeStatus({...entry("-1.19 CNY"),windows:[{kind:"sub",percent:10,status:"ok"}]},args);
 assert.equal(healthy.key,"ok");assert.equal(healthy.color,"#22c55e","有套餐时负余额不覆盖可用窗口");
 const exhausted=api.computeStatus({...entry("49.99 CNY"),windows:[{kind:"sub",percent:100,status:"rate-limited"}]},args);
