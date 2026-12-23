@@ -98,7 +98,7 @@ DSH Go 的会话详情显示 `dshGo.panel("usage", …)` 原生面板；Go 网�
 
 **只依赖公开扩展 API 面**，不碰内部组件、不依赖桌面壳（Electron）版本——这是 0.2.x 各 Core 实际全兼容的原因：
 
-- Host（`lib/index.js`）只 import 四个核心包的公开导出：`defineTool`（dsh-tools）、`TypertRemoteService` / `RemoteError`（dsh-typert-protocol）、`credentialKey` / `credentialRef` / `isCredentialRefName`（dsh-credentials）、`launchEnvironmentOf`（dsh-launch-environment），外加 Cordis 服务 `llm`。
+- Host（`lib/index.js`）只 import 四个 DSH 核心包及 Cordis 的公开导出：`defineTool`（dsh-tools）、`RemoteError`（dsh-typert-protocol）、`Service`（@deepseek-ai/cordis）、`credentialKey` / `credentialRef` / `isCredentialRefName`（dsh-credentials）、`launchEnvironmentOf`（dsh-launch-environment），外加 Cordis 服务 `llm`。显式 Typert 描述符与结构化绑定不依赖旧协议包的根 Context accessor；运行 `bash scripts/check-real-host.sh 0.3.0-rc.4` 检查真实核心组件的 clean/mixed 依赖场景（#15），不读本机凭据。
 - Client（`lib/client.js`）只 require 宿主注入的 `react`，通过 `dsh.client.inject` 声明 client 基座公开模块（client-locale、client-ui-settings、api-gateway、api-remotes、api-session-controller、client-ui-model-selection），UI 全走 slots。
 - 适配新能力时先找公开服务与导出；公开面没有的能力不做，不用内部通道绕。
 

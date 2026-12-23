@@ -10,8 +10,12 @@ export const ROOT = fileURLToPath(new URL("..", import.meta.url));
 
 const HOST_STUBS = [
 	[
-		/import \{ RemoteError, TypertRemoteService \} from "@deepseek-ai\/dsh-typert-protocol";/,
-		"class RemoteError extends Error { constructor(code, message, details) { super(message); this.code = code; this.details = details; } }\nclass TypertRemoteService { constructor(ctx, key) { if (typeof key !== 'string' || !key) throw new Error('bad serviceKey'); this.ctx = ctx; } }"
+		/import \{ RemoteError \} from "@deepseek-ai\/dsh-typert-protocol";/,
+		"class RemoteError extends Error { constructor(code, message, details) { super(message); this.code = code; this.details = details; } }"
+	],
+	[
+		/import \{ Service \} from "@deepseek-ai\/cordis";/,
+		"class Service { constructor(ctx, key) { if (typeof key !== 'string' || !key) throw new Error('bad serviceKey'); this.ctx = ctx; this.name = key; ctx.provide?.(key, this); } }"
 	],
 	[/import \{ credentialKey, credentialRef, isCredentialRefName \} from "@deepseek-ai\/dsh-credentials";/, "const credentialKey = (scope, id) => `${scope}/${id}`;\nconst credentialRef = (name) => ({ kind: 'env', name });\nconst isCredentialRefName = (value) => typeof value === 'string' && /^[A-Za-z_][A-Za-z0-9_]*$/.test(value);"],
 	// LaunchEnvironmentSnapshot.get 的真实契约是返回 { value, source, path? }（src 里 identity 判 env?.value）；
