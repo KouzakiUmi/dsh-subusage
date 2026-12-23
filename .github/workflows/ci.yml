@@ -49,3 +49,21 @@ jobs:
           path: dist/dsh-subusage.tgz
           if-no-files-found: error
           retention-days: 7
+
+
+  real-host:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    strategy:
+      fail-fast: false
+      matrix:
+        core: [0.2.0-rc.2, 0.2.2-rc.1, 0.3.0-rc.4, 0.3.0-rc.5]
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - name: Real Host component regression (no credentials)
+        run: bash scripts/check-real-host.sh "${{ matrix.core }}"

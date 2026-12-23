@@ -14,13 +14,14 @@ import { fileURLToPath } from "node:url";
 const root = join(fileURLToPath(new URL(".", import.meta.url)), "..");
 const pkg = JSON.parse(readFileSync(join(root, "package.json"), "utf8"));
 const peers = Object.entries(pkg.peerDependencies || {})
-	.filter(([name]) => name.startsWith("@deepseek-ai/"));
+	.filter(([name]) => name === "@deepseek-ai/dsh" || name.startsWith("@deepseek-ai/dsh-"));
 const fail = (msg) => {
 	console.error(`FAIL ${msg}`);
 	process.exitCode = 1;
 };
 const ok = (msg) => console.log(`PASS ${msg}`);
 
+if (!pkg.peerDependencies?.["@deepseek-ai/cordis"]?.includes(">=4.2.0-0")) fail("Cordis peer 范围缺少 4.2.x");
 if (peers.length === 0) fail("peerDependencies 缺少 @deepseek-ai/* 核心包");
 
 // 每个已出现的 0.2.x minor 都要有自己的带预发布标签的下界比较符。

@@ -18,7 +18,7 @@
 
 </div>
 
-> **1.1.12**：Core `0.3.x` 整支兼容（peer 范围 `>=0.3.0-0 <0.4.0-0`，不再逐个 pin rc；此前每次 Core rc 更新插件都会失效）。详见 [更新记录](docs/changelog.md)。
+> **1.1.13**：修复 RC4/RC5 混装旧 Typert 时 Host 服务初始化失败（#15）；保留 Core `0.3.x` 整支兼容及旧版本支持。详见 [更新记录](docs/changelog.md)。
 >
 > **版本间可能出现 bug**——发现异常请[回报 issue](https://github.com/KouzakiUmi/dsh-subusage/issues)。报告/药丸缺数据时会写 `omitted` 计数或读取失败原因，不把未知当充足；数字只作参考，不是计费依据。
 
