@@ -2,7 +2,7 @@
 
 以下按发布版本保留当时的功能与验证记录。旧版本的导航、登录方案及兼容性描述不代表当前行为；当前使用方法见 [README](../README.md)。
 
-## 未发布
+## 1.1.13：修复旧 Typert 混装时的 Host 服务初始化
 
 - 修复 [#15](https://github.com/KouzakiUmi/dsh-subusage/issues/15) 可复现的运行时兼容路径：RC4/RC5 宿主加载 Profile 中残留的 0.2.2-rc.1 Typert 协议时，旧 `TypertRemoteService` 构造器访问已变更的 `ctx.root`，导致子服务初始化失败、Gateway 和额度工具不可用，父插件却仍 active。改用宿主 Cordis `Service` 注册与显式 Typert 绑定（本插件 RPC 自有描述符、不读取 `ctx.invocation`），不改 Host 的依赖解析、不改额度/凭据行为；就绪日志延后至子服务构造成功。兼容范围不回退到逐 RC pin。
 - 新增真实核心组件测试矩阵（0.2.0-rc.2、0.2.2-rc.1、RC4/RC5 整洁依赖及旧 Typert 混装），实测 Gateway 目录、只读/刷新本机缓存、额度工具、卸载/重挂载全部通过，零上游 fetch；不等同于 Windows 桌面或报告者依赖树已验收。
