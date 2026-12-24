@@ -2,6 +2,12 @@
 
 以下按发布版本保留当时的功能与验证记录。旧版本的导航、登录方案及兼容性描述不代表当前行为；当前使用方法见 [README](../README.md)。
 
+## 1.1.14：同时兼容 Core 0.3.x 与 0.4.x
+
+- 五个核心包的 peer 范围追加 `>=0.4.0-0 <0.5.0-0` 整支窗口，0.3 窗口保留：DSH `0.4.0-alpha.1`（npm `alpha` 标签）此前因上界 `<0.4.0-0` 被判 `incompatible-version`。Cordis peer 追加 `>=4.2.2-0 <4.3.0-0`，让 plain semver 消费方也接受 0.4.0-alpha.1 依赖的 `4.2.2-alpha.3`（DSH 加载判定只看 `@deepseek-ai/dsh*`，不受影响）。
+- 表面核对：插件导入的 `RemoteError`、`Service`、`defineTool`、`credentialKey`/`credentialRef`/`isCredentialRefName`、`launchEnvironmentOf` 在 0.3.0-rc.5 与 0.4.0-alpha.1 发布包中均在；6 个 `dsh.client.inject` 基座包都有 0.4.0-alpha.1 版本。0.4.0-alpha.1 升级指南只有「Cordis 关联服务键名 `.` 改 `:`」触及本插件（Client 的 `remote.subUsage` / `remote.settings`）：该版本运行时静默兼容旧 `.` 键名，本版不改名，避免 0.3.x 回归；兼容层移除前再迁移。
+- 验证：真实 Host 组件回归（`scripts/check-real-host.sh`）在 0.3.0-rc.4、0.3.0-rc.5、0.4.0-alpha.1 的整洁依赖与两种旧依赖混装下全部通过，CI 矩阵加入 0.4.0-alpha.1；semver 7.8.6 实测新范围对 0.2.x 历史版本、0.3.0-rc.4/rc.5、0.4.0-alpha.1/rc.1/0.4.0 均为 true，0.5.0-alpha.1/0.5.0 为 false。`dshReleases` 新增 `0.3.0-rc.5`、`0.4.0-alpha.1` 为 `unknown`（组件回归，非实机 GUI 验收）。
+
 ## 1.1.13：修复旧 Typert 混装时的 Host 服务初始化
 
 - 修复 [#15](https://github.com/KouzakiUmi/dsh-subusage/issues/15) 可复现的运行时兼容路径：RC4/RC5 宿主加载 Profile 中残留的 0.2.2-rc.1 Typert 协议时，旧 `TypertRemoteService` 构造器访问已变更的 `ctx.root`，导致子服务初始化失败、Gateway 和额度工具不可用，父插件却仍 active。改用宿主 Cordis `Service` 注册与显式 Typert 绑定（本插件 RPC 自有描述符、不读取 `ctx.invocation`），不改 Host 的依赖解析、不改额度/凭据行为；就绪日志延后至子服务构造成功。兼容范围不回退到逐 RC pin。

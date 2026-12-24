@@ -7,6 +7,8 @@
 // 用 includePrerelease:true 判定，窗口内任意补丁的预发布也放行；逐元组下界继续
 // 保住 plain semver 消费方。这里只做纯文本核对，不引入 semver 依赖（工作区与 CI
 // 都没有该包），真正的 semver 实测记录在 development.md。
+// 0.4.x 自 1.1.14 起同样整支放行（>=0.4.0-0 <0.5.0-0）：0.4.0-alpha.1 公开导出与
+// 真实 Host 组件回归均通过后才放开，0.3 窗口保留，两个分支同时兼容。
 import { readFileSync } from "node:fs";
 import { join } from "node:path";
 import { fileURLToPath } from "node:url";
@@ -22,17 +24,21 @@ const fail = (msg) => {
 const ok = (msg) => console.log(`PASS ${msg}`);
 
 if (!pkg.peerDependencies?.["@deepseek-ai/cordis"]?.includes(">=4.2.0-0")) fail("Cordis peer 范围缺少 4.2.x");
+// DSH 0.4.0-alpha.1 依赖 Cordis ~4.2.2-alpha.3；plain semver 需要同元组的带预发布下界才放行。
+if (!pkg.peerDependencies?.["@deepseek-ai/cordis"]?.includes(">=4.2.2-0")) fail("Cordis peer 范围缺少 >=4.2.2-0 分支（会排除 DSH 0.4 依赖的 4.2.2 预发布）");
 if (peers.length === 0) fail("peerDependencies 缺少 @deepseek-ai/* 核心包");
 
 // 每个已出现的 0.2.x minor 都要有自己的带预发布标签的下界比较符。
 // Core 升 0.2.4 / 0.3.x 时按 development.md 的规则补分支，并同步这里的清单。
-const expectedLowerBounds = [">=0.2.0-rc.1", ">=0.2.1-0", ">=0.2.2-0", ">=0.2.3-0", ">=0.3.0-0"];
+const expectedLowerBounds = [">=0.2.0-rc.1", ">=0.2.1-0", ">=0.2.2-0", ">=0.2.3-0", ">=0.3.0-0", ">=0.4.0-0"];
 for (const [name, range] of peers) {
 	for (const bound of expectedLowerBounds) {
 		if (!range.includes(bound)) fail(`${name} 的 peer 范围缺少 ${bound} 分支（会排除对应的预发布 Core）`);
 	}
 	if (!range.includes("<0.3.0-0")) fail(`${name} 的 peer 范围缺少 <0.3.0-0 上界`);
 	if (!range.includes("<0.4.0-0")) fail(`${name} 的 peer 范围缺少 <0.4.0-0 上界（0.3 整支窗口）`);
+	if (!range.includes(">=0.4.0-0 <0.5.0-0")) fail(`${name} 的 peer 范围缺少 >=0.4.0-0 <0.5.0-0（0.4 整支窗口）`);
+	if (/0\.4\.0-(?:alpha|rc)\.\d+(?!\d)/.test(range.replace(/>=0\.4\.0-0/g, ""))) fail(`${name} 仍用 0.4.0 精确预发布 pin（应整支放行）`);
 	if (/0\.3\.0-(?:alpha|rc)\.\d+(?!\d)/.test(range.replace(/>=0\.3\.0-0/g, ""))) fail(`${name} 仍用 0.3.0 精确预发布 pin（每次 Core rc 更新都会失效，应整支放行）`);
 	if (/>=0\.2\.1-0 <0\.3\.0-0/.test(range)) fail(`${name} 仍用 >=0.2.1-0 <0.3.0-0 单分支覆盖到 0.3（会排除 0.2.2-* 预发布）`);
 }

@@ -7,6 +7,7 @@ case "$core" in
   0.2.0-rc.2) cordis=4.0.4 ;;
   0.2.2-rc.1) cordis=4.1.0 ;;
   0.3.0-rc.4|0.3.0-rc.5) cordis=4.2.1 ;;
+  0.4.0-alpha.1) cordis=4.2.2-alpha.3 ;;
   *) echo "unsupported fixture version: $core" >&2; exit 2 ;;
 esac
 work="$(mktemp -d)"
@@ -32,7 +33,7 @@ run_fixture() {
 }
 echo "=== Core $core / Cordis $cordis (clean) ==="
 run_fixture "$work"
-if [[ "$core" == 0.3.* ]]; then
+if [[ "$core" == 0.3.* || "$core" == 0.4.* ]]; then
   # 模拟 Profile 旧版 Typert 副本优先于宿主内置依赖，保留真实 Cordis 4.2。
   old="$work/mixed/node_modules/@deepseek-ai/dsh-typert-protocol"
   mkdir -p "$old"
