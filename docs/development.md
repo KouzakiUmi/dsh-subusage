@@ -2,7 +2,7 @@
 
 ## 1. 开发基线
 
-目标 API 为 DeepSeek Harness `0.2.x` 公开扩展面及 `0.3.x` 整支（含预发布），peer 范围为 `>=0.2.0-rc.1 <0.2.1-0 || >=0.2.1-0 <0.2.2-0 || >=0.2.2-0 <0.2.3-0 || >=0.2.3-0 <0.3.0-0 || >=0.3.0-0 <0.4.0-0`（0.2.x 逐 minor 分支各自带预发布标签，否则该档的预发布 Core 被 plain semver 静默排除；`0.3.x` 自 1.1.12 起整支放行，不再逐个精确 pin——精确 pin 让每次 Core rc 更新都使插件失效，rc.3 实测被拒）。范围声明与真实运行验证分别记录。本项目是树外 Host/Client bundle，`cordis.patch.yml` 插入 `subusage`，不修改核心、安装树或 ASAR；只依赖公开服务与核心包公开导出，不依赖桌面壳版本。
+目标 API 为 DeepSeek Harness 的公开扩展面，宿主最低要求为 `>=0.2.0-rc.1`，不设置上限；已知预发布元组保留在开放的 npm peer 下界中。范围声明与真实运行验证分别记录。本项目是树外 Host/Client bundle，`cordis.patch.yml` 插入 `subusage`，不修改核心、安装树或 ASAR；只依赖公开服务与核心包公开导出，不依赖桌面壳版本。
 
 当前架构见 [架构总览](architecture.md)，提供方插件接口与可核对的版本见 [契约核查](plugin-contracts.md)。本地回归、源码核查、安装后联调分别记录。
 
@@ -103,18 +103,14 @@ DSH Go 的会话详情显示 `dshGo.panel("usage", …)` 原生面板；Go 网�
 - 适配新能力时先找公开服务与导出；公开面没有的能力不做，不用内部通道绕。
 
 
-**peer 逐 minor 分支规则**：`>=0.2.0-rc.1 <0.2.1-0 || >=0.2.1-0 <0.2.2-0 || >=0.2.2-0 <0.2.3-0 || >=0.2.3-0 <0.3.0-0`。node-semver 只在**某个比较符与目标版本的 `major.minor.patch` 元组完全一致、且自身带预发布标签**时才放行预发布版本，所以单分支 `>=0.2.0-rc.1 <0.3.0-0` 会**静默排除** `0.2.1-alpha.x`（0.8.1~0.10.7 的历史教训——当时靠 DSH 安装链路不阻断 peer 才没出事），两分支 `… || >=0.2.1-0 <0.3.0-0` 又会排除 `0.2.2-rc.1`。2026-11-06 在本机用 semver 7.7.3 实测：`0.2.2-rc.1` 旧范围 `false`、新范围 `true`，其余版本（0.2.0-rc.1/rc.2、0.2.1-alpha.1/alpha.2、0.2.2）判定不变，`0.3.0-0`/`0.3.0` 仍排除。必须为每个 minor 元组各写一个带预发布标签的下界；Core 升 0.2.4 或 0.3.x 且 API 面未变时，按同样规则新增 `>=0.2.4-0 <0.3.0-0` / `>=0.3.0-0 <0.4.0-0` 分支（`0.2.3-alpha.3` 已补 `>=0.2.2-0 <0.2.3-0 || >=0.2.3-0 <0.3.0-0`：本机 semver 7.7.2 实测旧范围对 `0.2.3-alpha.3` 为 `false`、新范围为 `true`），而不是放宽成单分支。`tests/test-peer-range.mjs` 守住这条规则（纯文本核对，不引入 semver 依赖）。
-
-**0.3.x 整支放行（1.1.12 起，2026-12-17 用户决策）**：`>=0.3.0-0 <0.4.0-0` 取代 `0.3.0-alpha.1 || 0.3.0-rc.1 || 0.3.0-rc.2` 三段精确 pin。精确 pin 的代价是每次 Core rc 更新插件立即被拒（本机 rc.3 实测：`subusage_quota` 工具消失、面板/药丸不注册）。DSH 启动器的实际判定在 `dsh-app-boot` `evaluatePluginCompatibility`：`semver.satisfies(runtimeVersion, range, { includePrerelease: true })`（另有 `range === runtimeVersion` 精确串短路），**预发布不受元组限制**——窗口内任意补丁的预发布（如未来 `0.3.1-rc.1`）加载判定也放行；plain semver 消费方仍受元组规则约束，故 0.2.x 保留逐 minor 带预发布下界的窗口、0.3 窗口的 `-0` 下界覆盖 `0.3.0-*` 全部预发布。semver 7.8.6 实测矩阵（plain / includePrerelease）：`0.3.0-rc.3`、`0.3.0-rc.9`、`0.3.0`、`0.3.1` 均 true/true；`0.3.1-rc.1` false/true；`0.4.0-rc.1`、`0.4.0`、`0.1.9` 均 false/false；0.2.x 历史版本（0.2.0-rc.1/rc.2、0.2.1-alpha.1/alpha.2、0.2.2-rc.1、0.2.3-alpha.3、0.2.3）判定不变。`0.4.0` 起按新分支核对后再放行，不提前放宽。`tests/test-peer-range.mjs` 守住 `>=0.3.0-0` 下界与 `<0.4.0-0` 上界，并禁止回退到 0.3.0 精确预发布 pin。
-
-**0.4.x 整支放行（1.1.14 起，2026-12-24 用户决策）**：追加 `>=0.4.0-0 <0.5.0-0`，0.3 窗口保留，两个分支同时兼容。依据：0.4.0-alpha.1 发布包中插件导入的公开导出全部仍在，6 个 `dsh.client.inject` 基座包均有 0.4.0-alpha.1 版本；升级指南 `v0.3.0-rc.4/`、`v0.4.0-alpha.1/` 中只有 `cordis-associate-colon` 触及本插件（Client 用 `remote.subUsage` / `remote.settings` 点号键名，0.4.0-alpha.1 运行时静默规范化为 `:`，兼容层移除前再迁移）；真实 Host 组件回归在 0.4.0-alpha.1 / Cordis 4.2.2-alpha.3 的整洁与两种混装依赖下通过。Cordis peer 同时追加 `>=4.2.2-0 <4.3.0-0`（plain semver 否则排除 `4.2.2-alpha.3`）。semver 7.8.6 实测（plain / includePrerelease）：`0.4.0-alpha.1`、`0.4.0-rc.1`、`0.4.0` 均 true/true；`0.4.1-rc.1` false/true；`0.5.0-alpha.1`、`0.5.0` false/false；0.2.x、0.3.x 历史版本判定不变。`0.5.0` 起按新分支核对后再放行。`tests/test-peer-range.mjs` 守住 `>=0.4.0-0 <0.5.0-0` 窗口与 Cordis `>=4.2.2-0` 分支。
+**2026-12-25 起：Core 声明只保留下界，不设静态上限。** `engines.dsh: >=0.2.0-rc.1` 是明确的宿主 gate。0.4.0-alpha.1 发布包的 `dsh-app-boot/src/plugin-compatibility.ts` 显示 `engines.dsh` 优先于 DSH peers，并用 `semver.satisfies(runtimeVersion, range, { includePrerelease: true })` 判断；新 alpha、rc 和正式版不会因范围的上限而被拒。普通 node-semver 默认排除目标预发布元组（除非比较符带该元组的预发布标签），故 DSH 核心 peer 仍保留已出现的元组下界：`>=0.2.0-rc.1 || >=0.2.1-0 || >=0.2.2-0 || >=0.2.3-0 || >=0.3.0-0 || >=0.4.0-0`，没有上界。普通 npm 消费方未来新预发布元组的规则与 DSH 加载不同；不能保证它们全部自动通过。独立 ABI（Cordis）的约束不变。历史上的版本窗口和发布时证据见 [更新日志](changelog.md)。
 
 **`dsh.compatibility.dshReleases` 是实测证据记录，不是依赖声明**。标 `compatible` 的标准是有实机运行证据：六步闭环（install→dump-config→start→api-smoke→ui-readback→uninstall→rollback）**或**日常实机运行 + 核心包静态核对；无证据一律 `unknown`，没有证据不猜。当前证据：`0.2.1-alpha.1` 六步闭环（0.10.8）；`0.2.1-alpha.2` 日常实机运行（Desktop Core，0.10.8~0.10.11）；`0.2.0-rc.2` 被 v0.1.0~v0.3.0 三个发布版本精确锁定运行；`0.2.0-rc.1` 无直接记录，维持 `unknown`；`0.2.2-rc.1` 日常实机运行（本机 Desktop Core `0.2.2-rc.1`，DSH NEXT 2.0.22-next：药丸与弹层渲染、设置页、`subusage_quota` 查询均正常）+ 核心包公开导出静态核对，标 `compatible`——注意这里与上游 0.24.3 的取值不同（上游只有静态核对、记 `unknown`），本仓库按本机实机运行证据取值。`dsh.client.inject` 里的 `@deepseek-ai/dsh-client-ui-slots` 已按 0.2.2 安装树清理（信息性名单；Cordis 服务层面的 `slots` 注入不变，UI 仍全走 slots）。
 
 
 **适配新 Core 版本的核对清单**：
 
-1. 读目标 Core 的 manifest 确认版本号；确认 peer 逐 minor 分支是否覆盖（不覆盖则按上面的规则加分支）。
+1. 读目标 Core 的 manifest 确认版本号；核对最低要求是否仍真实，不因换新 Core 就追加加载 gate 上限。
 2. 静态核对四个核心包的版本与公开导出仍存在（`defineTool` 等）。
 3. 实机跑一轮：安装/升级 → 设置页渲染 → 药丸 → `subusage_quota` 查询。
 4. 按证据更新 `dshReleases`、README 兼容表与本文件「最后验证汇总」；证据不足就保持 `unknown` 并写明缺什么。

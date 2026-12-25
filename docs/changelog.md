@@ -2,6 +2,12 @@
 
 以下按发布版本保留当时的功能与验证记录。旧版本的导航、登录方案及兼容性描述不代表当前行为；当前使用方法见 [README](../README.md)。
 
+## 1.1.15：Core 版本声明只设最低要求
+
+- 明确 `engines.dsh: >=0.2.0-rc.1` 并移除 DSH 核心 peers 的上界；已有预发布元组下界保留普通 semver 的兼容性，DSH 自身的 `includePrerelease: true` 匹配不会因后续新版本被拒。
+- `dshReleases` 按既有实机证据维护，未知 Core 不宣称已验证；Cordis 的独立 ABI 约束不变。
+- 合入外部贡献 #17（@sqzhang0814）：修复自定义 HTTP 实例 ID 在 Typert 的第二次 query 解码中丢失，导致有 Host 用量快照但 Client 一直显示 Loading。新增真实 gateway 回归，验证冷/热 cachedOnly 读取、显式强刷及零额外上游请求。
+
 ## 1.1.14：同时兼容 Core 0.3.x 与 0.4.x
 
 - 五个核心包的 peer 范围追加 `>=0.4.0-0 <0.5.0-0` 整支窗口，0.3 窗口保留：DSH `0.4.0-alpha.1`（npm `alpha` 标签）此前因上界 `<0.4.0-0` 被判 `incompatible-version`。Cordis peer 追加 `>=4.2.2-0 <4.3.0-0`，让 plain semver 消费方也接受 0.4.0-alpha.1 依赖的 `4.2.2-alpha.3`（DSH 加载判定只看 `@deepseek-ai/dsh*`，不受影响）。
