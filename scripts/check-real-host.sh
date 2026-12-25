@@ -24,12 +24,16 @@ npm install --ignore-scripts --no-audit --no-fund \
   "@deepseek-ai/dsh-typert-registry@$core"
 run_fixture() {
   local target="$1"
-  mkdir -p "$target/home"
+  mkdir -p "$target"
+  # A cold-cache check needs a separate settings/snapshot store even when
+  # two mixed-dependency fixtures share the same module directory.
+  local home
+  home="$(mktemp -d "$target/home.XXXXXX")"
   cp -r "$repo/lib" "$target/"
   cp "$repo/tests/real-host.mjs" "$work/"
   local entry="./lib/index.js"
   if [[ "$target" != "$work" ]]; then entry="./mixed/lib/index.js"; fi
-  (cd "$work"; env -i PATH="$PATH" HOME="$target/home" DSH_HOME="$target/home/.dsh" node real-host.mjs "$entry")
+  (cd "$work"; env -i PATH="$PATH" HOME="$home" DSH_HOME="$home/.dsh" node real-host.mjs "$entry")
 }
 echo "=== Core $core / Cordis $cordis (clean) ==="
 run_fixture "$work"
