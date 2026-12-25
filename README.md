@@ -18,7 +18,7 @@
 
 </div>
 
-> **1.1.14**：同时兼容 Core `0.3.x` 与 `0.4.x`（含 0.4.0-alpha.1），旧版本支持不变。详见 [更新记录](docs/changelog.md)。
+> **1.1.15**：Core 版本声明仅保留最低要求，不再因静态上限拒绝未来版本；已验证版本与开放声明分别记录。详见 [更新记录](docs/changelog.md)。
 >
 > **版本间可能出现 bug**——发现异常请[回报 issue](https://github.com/KouzakiUmi/dsh-subusage/issues)。报告/药丸缺数据时会写 `omitted` 计数或读取失败原因，不把未知当充足；数字只作参考，不是计费依据。
 
