@@ -148,7 +148,7 @@ Client store 冷启动时 `snapshot.settings === null`，但 `refresh` 已用 `p
 
 0.13.0 对 Codex 的无路由查询豁免依赖 `entry.apiDetected === true`。Client RPC 传输异常原先会用缺少该字段的新 error 条目覆盖成功条目；当 `configured["openai-codex"] === false`，`providerVisible` 随即隐藏药丸，而 `refresh` 的下一轮又被 `providerCanQuery` 过滤。这是一条可重复的显示 / 重试停摆链路，不是额度耗尽或 Host 明确退出登录。
 
-现在 catch 只保留同一 epoch 下已有的 `apiDetected` / `keySource` 元数据；不保留 windows、extras 或成功时间，仍标 error / unknown / partial。凭据清除的 epoch 隔离保持不变；正常 Host 响应直接覆盖，显式 no-key 仍会隐藏。新增回归执行真实 store 与 UsagePill：失败必须可见且无旧额度，下一轮 60 秒 tick 不切换会话或 provider 就恢复，退出登录仍遵守 hideWithoutApi。
+现在 catch 只保留同一订阅当前请求代已有的 `apiDetected` / `keySource` 元数据；不保留 windows、extras 或成功时间，仍标 error / unknown / partial。清除凭据会推进该订阅的请求代次；正常 Host 响应直接覆盖，显式 no-key 仍会隐藏。新增回归执行真实 store 与 UsagePill：失败必须可见且无旧额度，下一轮 60 秒 tick 不切换会话或 provider 就恢复，退出登录仍遵守 hideWithoutApi。
 
 desktop 安装包只读取证为 0.13.0，旧失败分支仍存在。桌面窗口已定位，但浏览器检查通道不识别该 Electron 进程，未启用调试或修改运行环境；没有取得用户消失瞬间的现场 RPC 快照。隔离复现与部署后的在线验收分别报告，本节纳入 0.13.1，发布不自动更新实际运行环境。
 
@@ -186,7 +186,7 @@ Host / Client 的 `subUsage/*` 共 18 个 Typert invocation：`read`、`refresh`
 
 - `read(request?)`：request 在 wire 层可选（两端描述符声明 `acceptsUndefined`，网关对缺参放行、service 直调无参同样兜底），缺参/undefined 等价于全量 `refresh({ providerIds: 全部, force: false })`（默认账户）；也可传入与 refresh 相同的查询（Client 初始读取会携带 `commandCodeAccount`）。
 - `read` / `refresh` 共用查询字段 `providerIds`、`force`、可选 `commandCodeAccount` 和 `cachedOnly`。设置页首屏用 `cachedOnly: true` 读暂存，首屏之后可按条补拉；Host 后台扫描与重试不依赖设置页。Command Code 的默认账户与指定账户分开缓存；`keyAccounts` 是额外引用监控，不参与药丸选择。
-- `save(settings)`：provider patch，包含 `providerId`、`expectedRevision`、来源模式、凭据保持/替换/清除动作、`keyRefs`（额外监控的凭据引用名数组，最多 8 个）与可选 Z.ai 参数。凭据由提供方插件管理的厂商（`managedByPlugin`，现即 commandcode、xai-oauth、openai-codex 与 github-copilot）拒绝一切凭据补丁，只接受裸 patch；火山 provider 拒绝 `keyRefs`（AK/SK 是配对来源）。
+- `save(settings)`：provider patch，包含 `providerId`、`expectedRevision`、来源模式、凭据保持/替换/清除动作、`keyRefs`（额外监控的凭据引用名数组，最多 8 个）与可选 Z.ai 参数。凭据由提供方插件管理的厂商（`managedByPlugin`，现即 commandcode、xai-oauth、openai-codex、github-copilot 与 devin）拒绝一切凭据补丁，只接受裸 patch；火山 provider 拒绝 `keyRefs`（AK/SK 是配对来源）。
 - 检测开关使用独立补丁 `{ expectedRevision, visibility: { providers?, hideWithoutApi?, antigravity?, ark?, arkTeam? } }`（`ark` / `arkTeam` 是火山方舟组级开关，保存时同步写入对应组内每条；`antigravity` 独立控制联动取数与药丸，默认开启），不得混入凭据字段；provider 开关增量合并，不重置未提交条目。
 - 公共 settings 只含 revision、非秘密参数、hasKeys、keyRefs、keyModes 与 xiaomi 的 `hasCookie`、`loginAt`、`expiresAt`。`keyRefs` 是每个 provider 的引用名数组（只有名字，不是秘密）；后两项是本地计时元数据（ISO 串或 null），不是秘密，也不参与凭据有效性判断。
 - 保存与验证分离。保存失败和保存后在线验证失败必须有不同反馈。
@@ -196,6 +196,12 @@ Host / Client 的 `subUsage/*` 共 18 个 Typert invocation：`read`、`refresh`
 
 ## 4. 数据与缓存约定
 
+- 网关和服务入口可能各解析一次查询。两次都保留自定义实例与未知 ID，最终按当前目录分类。Command Code 账户选择只在查询它本身时生效。
+- 首屏 cachedOnly 只读本机暂存，尚未重新解析外部凭据时可能显示上次成功值。正常刷新确认身份变更、凭据缺失或认证拒绝后，清除该身份的条目与来源暂存。DeepSeek 账号服务没有稳定会话标识，首屏返回 loading，独立 API 余额仍可回放。
+- 暂存优先写入最近的成功条目，再按时间装入来源数据，按 UTF-8 字节计费。超限时跳过放不下的记录，防止一次超大的响应阻止整批更新和删除。失败详情及重试计时器只留在内存。
+- 多路上游合并要求至少有一路新的有效额度。空套餐列表或套餐名称只能补充状态。认证失败时拒绝回放，临时失败保留原上次成功时间。MiMo 换票后按新 Cookie 指纹保存本次读数。
+- 自定义连接的正式读取与探测共享插件生命周期信号。只读 HTTP 执行器对单次响应限制为 1 MiB，JSON 最深 24 层，单个对象或数组最多 500 项，累计最多 20000 个节点。
+- 回归覆盖见 [设置与并发](../tests/test-settings-lifecycle.mjs)、[客户端排序](../tests/test-client-behavior.mjs)、[暂存边界](../tests/test-snapshot.mjs) 和 [多路取数](../tests/test-source-decoupling.mjs)。
 - 是否耗尽按原始百分比/明确接口状态判断，不能按用于展示的四舍五入值判断。
 - 非法/缺失百分比不直接补 0%；Grok consumer protobuf 的隐式零须经过下述完整性/活跃周期核验。部分数据不能默认绿色可用。
 - 重置日期解析成功后统一输出 ISO，不保留原串；`Date.parse` 可接受带括号注释的 RFC 日期，原样回传会携带不可信文本或秘密。
@@ -210,7 +216,7 @@ Host / Client 的 `subUsage/*` 共 18 个 Typert invocation：`read`、`refresh`
 - 新增厂商须同步 Host 的 PROVIDERS、Client 的 PROVIDER_META / PROVIDER_ORDER、帮助文案、README 和默认值测试。未获明确需求的新订阅商保持 `defaultEnabled: false`；原有偏好通过存储合并保留。
 - 允许保留的临时错误返回 stale 标记、上次成功时间与结构化错误；认证失效不保留旧额度。
 - 429/临时错误使用退避，倒计时本地更新，重置后有界刷新而不制造请求循环。
-- Retry-After / retryAt 优先于强制刷新和重置到期。已知本地配置修改只失效受影响厂商；未知外部 revision 修改保守失效所有条目。
+- Retry-After / retryAt 优先于强制刷新和重置到期。已知本地配置修改只失效受影响厂商；Host 按条目核对查询配置，Client 分开排序设置快照与各条目响应。登录任务另用全局 epoch 保护旧成功回执。
 - 火山方舟（Host 现存 **4 条路由**：arkcli 的 `arkcli-agent-plan` / `arkcli-coding-plan` / `arkcli-agent-plan-team` / `arkcli-coding-plan-team`）：provider id 与官方 CLI `arkcli helper` 写入的路由**逐字一致**；路由未安装时 `configured` 为 false，但 Ark **不按推理路由收起**（额度是账号级管控面订阅，详见 providerVisible），条目仍可配置。旧插件 `@volcengine/ark-plan-api` 的两个国内 id（`ark-coding-plan-cn` / `ark-agent-plan-cn`）已从 Host 移除，Client 的 `ROUTE_PROVIDER_ALIAS` 仍把它们归并到对应 arkcli 路由，装旧插件的用户选中那些模型时药丸照常出现；BytePlus（`ark-coding-plan-byteplus`）已整条移除，不归并。额度走管控面 OpenAPI：`POST https://open.volcengineapi.com/?Action=X&Version=2024-01-01`，Action 与 Version 放在 query 串并参与签名。签名是火山通用 HMAC-SHA256 V4：CanonicalHeaders 块尾换行后与 SignedHeaders 行之间**有一个空行**；Credential 首段是 **8 位日期**（不是完整 X-Date）；`host` 必须与实际请求域名一致；query 用 RFC3986 严格转义（`! ' ( ) *` 必须转义）。凭据是 IAM 的 AK/SK 配对，与这些路由的推理 API Key（`ARKCLI_*_API_KEY`）是两套；4 条共用 `settings.volc`，继承变量为 `VOLC_ACCESSKEY` / `VOLC_SECRETKEY`。**企业版/团队版走两步**：`ListSeatInfos`（带 `volcScene`）取 SeatID，再 `GetSeatAFPUsage` 或 `GetSeatInfoUsage`；多个席位只读第一个但如实标注总数。AK 与 SK 必须**同源配对**，`source` 只取 `credentials` / `env` / `manual` / `none` 之一，禁止跨来源拼接（否则 401 且看不出根因）。补丁形如 `volc: { accessKeyId | secretAccessKey: { action, value } }`，两个字段各自 keep/replace/clear：`replace` 不接受空串（SK 不回显，空串不是清空指令），`clear` 写空字符串而**不是 delete**（`publicSettings` 依赖字段存在）。共享凭据变化要让全部 `credentialKind === "volc"` 的条目一起失效，不能只失效当前标签页。
 - 火山方舟窗口语义：Coding Plan 的 `Result.QuotaUsage[].Level ∈ {session, weekly, monthly}`、`Percent` 是**已用百分数 0–100**（不套用「≤1 视为小数」规则，否则 0.39% 会被放大成 39%）、`ResetTimestamp` 是**秒**；Agent Plan 的 `AFPFiveHour/AFPDaily/AFPWeekly/AFPMonthly` 里 `Quota`/`Used` 是字符串绝对值、`ResetTime` 是**毫秒**、`Quota=0` 表示该窗口不适用（不产出行、不当 0%）；接口不返回 Coding Plan 的绝对量，`Cap` 字段未在任何来源证实存在，因此不产出 detail。**AFP 的四个窗口属于两条额度线**：5 小时 / 周 / 月走文本 / 向量模型，`AFPDaily` **只覆盖视觉 / 语音模型与 Harness**（官方「套餐概览 → 额度刷新规则」），所以日配额高于周配额是正常口径而不是算错；解析器给每条窗口产出 `groupLabel`，界面按它插分组标题并把日限额排在最后，前端拿不到该字段时**不会**退化成任何提示（见第 4 节关于 Host 装配丢字段的约定）。**HTTP 200 且窗口为空是「未订阅」而不是 0% 用量**，界面显式说明。错误按业务信封 `ResponseMetadata.Error.Code` 分三类：401 类（`SignatureDoesNotMatch` / `InvalidAccessKey` 等）提示需要 AK/SK 而非推理 Key，403 类（`AccessDenied` / `OperationDenied` / 欠费）提示权限与订阅，`InvalidActionOrVersion` 提示接口可能已变更。
 - MiMo 会话 Cookie 自签发起 24 小时有效。Host 在凭据写入的同一刻记录 `xiaomi.loginAt` / `xiaomi.expiresAt`（毫秒，清除凭据时归零），并把 `cookieExpiresAt` 挂到该厂商的每条 entry 上；自动登录经 `MimoLogin` 回调传入浏览器观测到的 Cookie 过期时刻，取 `min(24h 上限, 观测值)`——该回调必须透传第 4 个实参，少声明形参会静默退化成 24 小时上限。计时只在真正写入凭据（`cookieUpdate` 为 `replace`）时重置，`keep` 不得续满倒计时。解析存储只接受安全整数正数，损坏字段按未记录处理。Client 侧到期档位由 `cookieExpiry()` 单点判定：>2h 正常、≤2h 提醒、≤30min 紧急、已过期。**倒计时只用于展示**：归零不改凭据可用性，真实失效仍由官方接口返回决定；接口已判定凭据失效（`state: "error"`）时倒计时不得抢占主文案，但「已过期」本身仍优先，因为它就是重新登录的行动项。Client 合并/失效条目时保留 `cookieExpiresAt`，否则保存或登录后倒计时会短暂消失；但凭据被 `clear` / `replace` 时必须丢弃旧值，否则已删除的 Cookie 仍显示过期倒计时。

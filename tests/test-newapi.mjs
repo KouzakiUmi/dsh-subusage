@@ -126,7 +126,8 @@ function harness(fetchImpl, overrides = {}) {
 {
 	const route = { provider: "yyapi", settingsNs: "llm-pi-ai", settingsPath: ["providers", "yyapi"] };
 	const ctx = { effect() {}, llm: { listProviders: () => [{ id: "yyapi" }], listConfigurableProviders: () => [route] } };
-	const settingsService = { describe: () => [{ ns: "llm-pi-ai", value: { providers: { yyapi: { apiKeyEnv: "CUSTOM_RELAY_API_KEY", baseURL: "https://www.relay.example.com/v1" } } } }] };
+	let baseURL = "https://www.relay.example.com/v1";
+	const settingsService = { describe: () => [{ ns: "llm-pi-ai", value: { providers: { yyapi: { apiKeyEnv: "CUSTOM_RELAY_API_KEY", baseURL } } } }] };
 	const h = harness(async () => ({ ok: true, status: 200, headers: { get: () => null }, text: async () => JSON.stringify(USAGE_UNLIMITED) }), {
 		ctx, options: { settingsService, resolveCredentials: async (id, ref) => id === ID && ref === "CUSTOM_RELAY_API_KEY" ? { value: "sk-mapped-route" } : undefined }
 	});
@@ -136,6 +137,9 @@ function harness(fetchImpl, overrides = {}) {
 	assert.equal(result.entries[0].state, "ok", "绑定路由后用路由的站点与 Key 取数");
 	assert.equal(h.calls[0].url, "https://www.relay.example.com/api/usage/token");
 	assert.match(h.calls[0].options.headers.authorization, /^Bearer sk-mapped-route$/);
+	baseURL = "https://second.example.com/v1";
+	result = await h.service.refresh({ providerIds: [ID], force: false });
+	assert.equal(h.calls[1].url, "https://second.example.com/api/usage/token", "路由地址变化时同 Key 也不复用旧站额度");
 	result = await h.service.save({ expectedRevision: result.settings.revision, visibility: { manualMatching: false } });
 	assert.deepEqual(result.settings.visibility.providerMappings[ID], ["yyapi"], "关闭开关保留映射");
 	result = await h.service.refresh({ providerIds: [ID], force: true });

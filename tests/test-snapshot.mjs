@@ -131,15 +131,13 @@ const DEEPSEEK_BODY = { is_available: true, balance_infos: [{ currency: "CNY", t
 // ── [3b] 秘密形态闸门：疑似凭据的条目整条不落盘 ────────────────────────────
 {
 	const io = memoryIo();
-	io.files.set("dir/config.json", JSON.stringify({ visibility: { providers: { openrouter: true } } }));
-	// 上游若把 token 混进可展示字段，落盘前必须被拦下（宁可少一条暂存）。
-	const leaky = { data: { label: "额度", key: "sk-abcdefghijklmnopqrstuvwxyz012345" } };
-	const service = new SubUsageService({ get: () => undefined }, {
-		io, configPath: "dir/config.json", snapshotPath: "dir/cache.json", now: () => now,
-		resolveCredentials: async () => ({ value: "test-key" }), resolveEnvironment: () => undefined,
-		fetch: async () => ({ ok: true, status: 200, headers: { get: () => null }, text: async () => JSON.stringify(leaky) })
-	});
-	await service.refresh({ providerIds: ["openrouter"], force: true });
+	// 有效的成功条目含疑似凭据时，也必须经过闸门。错误条目本来就不会落盘。
+	const { service } = harness({ io, reply: url => url.endsWith("/me")
+		? { user_level_name: "sk-abcdefghijklmnopqrstuvwxyz012345" }
+		: { usages: { limit_5h: { used_ratio: 0.1 } } } });
+	const entry = (await service.refresh({ providerIds: ["kimi-coding"], force: true })).entries[0];
+	assert.equal(entry.state, "ok");
+	assert.equal(entry.windows[0].percent, 10);
 	service.dispose();
 	const raw = io.files.get("dir/cache.json");
 	const entries = raw ? Object.keys(JSON.parse(raw).entries) : [];
@@ -162,3 +160,64 @@ const DEEPSEEK_BODY = { is_available: true, balance_infos: [{ currency: "CNY", t
 	assert.equal(io.files.has("dir/cache.json"), false, "关闭时不写暂存文件");
 	console.log("PASS snapshotPath=null：完全不写盘");
 }
+
+// 暂存上限按 UTF-8 字节计算。源响应过大时仍要写下其它有效条目与删除操作。
+{
+	const io = memoryIo(), path = "dir/cache.json";
+	const store = new SnapshotStore({ io, path, now: () => now });
+	const put = id => store.put(id, { entry: { providerId: id, state: "ok" } });
+	put("gone");
+	store.flush();
+	store.delete("gone");
+	put("current");
+	store.putSource("large", "response", { data: "额".repeat(800000) });
+	store.putSource("current", "quota", { value: 15 });
+	store.flush();
+	assert.ok(Buffer.byteLength(io.files.get(path)) <= 2 * 1024 * 1024);
+	const fresh = new SnapshotStore({ io, path });
+	assert.equal(fresh.get("gone"), undefined);
+	assert.equal(fresh.get("current").entry.state, "ok");
+	assert.equal(fresh.getSource("current", "quota").body.value, 15);
+	assert.equal(fresh.getSource("large", "response"), undefined);
+	store.dispose();
+	const broken = { version: SNAPSHOT_VERSION, entries: {
+		bad: { entry: { providerId: "bad", state: "error" }, at: now },
+		wrong: { entry: { providerId: "another", state: "ok" }, at: now },
+		date: { entry: { providerId: "date", state: "ok" }, at: 1e100 }
+	} };
+	io.files.set(path, JSON.stringify(broken));
+	assert.equal(new SnapshotStore({ io, path }).load().size, 0);
+}
+
+// 成功后凭据失效或消失，下一次启动不能回放旧余额。
+for (const change of ["auth", "missing", "changed"]) {
+	const io = memoryIo();
+	const first = harness({ io, reply: () => DEEPSEEK_BODY });
+	const query = { providerIds: ["deepseek"], force: true };
+	assert.equal((await first.service.refresh(query)).entries[0].state, "ok");
+	first.service.snapshot.flush();
+	if (change !== "auth") first.service.credentials = async () => change === "missing" ? undefined : { value: "another" };
+	first.service.fetcher = async () => ({ ok: false, status: change === "auth" ? 401 : 503 });
+	assert.notEqual((await first.service.refresh(query)).entries[0].state, "ok");
+	first.service.dispose();
+	const second = harness({ io, reply: () => undefined });
+	assert.equal((await second.service.read({ ...query, cachedOnly: true })).entries[0].state, "loading", change);
+	assert.equal(second.calls.length, 0);
+	second.service.dispose();
+}
+
+// 会话回显也不能经独立的数据源通道写到明文磁盘。
+{
+	const io = memoryIo(), id = "xiaomi-token-plan-cn";
+	const { service } = harness({ io, reply: url => url.endsWith("/balance")
+		? { data: { balance: "9", currency: "CNY" } }
+		: { data: { planName: "Plan REFLECTED-TOKEN", usage: { items: null } } } });
+	await service.save({ providerId: id, cookieUpdate: { action: "replace", value: "api-platform_serviceToken=REFLECTED-TOKEN; userId=1" } });
+	const entry = (await service.refresh({ providerIds: [id], force: true })).entries[0];
+	assert.equal(entry.state, "ok");
+	service.dispose();
+	const raw = io.files.get("dir/cache.json");
+	assert.equal(JSON.parse(raw).sources[id].balance.body.data.balance, "9");
+	assert.ok(!raw.includes("REFLECTED-TOKEN"));
+}
+console.log("PASS 暂存字节预算、身份失效与原始响应回显过滤");

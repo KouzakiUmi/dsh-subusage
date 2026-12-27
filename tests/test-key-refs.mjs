@@ -94,3 +94,30 @@ function setup({ routeRef = "KIMI_API_KEY", hasRoute = true } = {}) {
 }
 
 console.log("PASS 多 Key 监控：引用名持久化、路由 Key 优先、额外额度与清空");
+
+// Client 每次刷新都可能携带 Command Code 的选中账户。它不能改变其他厂商的主 Key 或缓存槽。
+{
+	const { service, credentials, calls } = setup();
+	credentials.KIMI_API_KEY = { value: "kimi-current" };
+	credentials.COMMANDCODE_WORK = { value: "commandcode-work" };
+	const query = { providerIds: [K], force: false, commandCodeAccount: "COMMANDCODE_WORK" };
+	const [entry] = (await service.refresh(query)).entries;
+	assert.equal(entry.keyRef, "KIMI_API_KEY");
+	assert.ok(calls.length && calls.every(call => call.options.headers.authorization === "Bearer kimi-current"));
+	assert.equal((await service.refresh({ ...query, cachedOnly: true })).entries[0].state, "ok");
+	assert.equal(service.cache.has(K + "@COMMANDCODE_WORK"), false);
+	service.dispose();
+}
+
+// default 只在 Command Code 中表示主账户，在普通订阅里仍是合法的额外引用名。
+{
+	const { service, credentials } = setup();
+	credentials.KIMI_API_KEY = { value: "main-fixture" };
+	credentials.default = { value: "extra-fixture" };
+	await service.save({ providerId: K, keyRefs: ["default"] });
+	const { entries: [entry] } = await service.refresh({ providerIds: [K], force: false });
+	assert.equal(entry.keyRef, "KIMI_API_KEY");
+	assert.equal(entry.keyAccounts[0].ref, "default");
+	assert.equal(service.cache.get(K + "@default").entry.keyRef, "default");
+	service.dispose();
+}

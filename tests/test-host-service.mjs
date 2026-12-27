@@ -7,7 +7,7 @@ const IDS = [Z, K, M, O];
 const zBody = { data: { limits: [{ type: "CREDIT_LIMIT", unit: 3, percentage: 12 }, { type: "CREDIT_LIMIT", unit: 6, percentage: 20 }] } };
 function harness(initial, extra = {}) {
  const files = new Map(initial ? [["memory/config", JSON.stringify(initial)]] : []);
- let now = Date.parse("2026-01-01T00:00:00Z"); let calls = []; let response = () => zBody;
+ let now = Date.parse("2026-01-01T00:00:00Z"); let calls = []; let response = url => url.includes("query-customer-account-report") ? { data: { balance: "8" } } : zBody;
  const io = { readFileSync(path) { if (!files.has(path)) throw Object.assign(new Error("missing"), { code: "ENOENT" }); return files.get(path); }, mkdirSync(path, options) { assert.equal(path, "memory"); assert.deepEqual(options, { recursive: true, mode: 0o700 }); }, writeFileSync(path, value, options) { assert.deepEqual(options, { encoding: "utf8", mode: 0o600 }); files.set(path, value); }, chmodSync(path, mode) { assert.equal(path, "memory/config.tmp"); assert.equal(mode, 0o600); assert(files.has(path)); files.set("permissions-checked", true); }, renameSync(from, to) { assert.equal(files.get("permissions-checked"), true); files.delete("permissions-checked"); files.set(to, files.get(from)); files.delete(from); } };
  const credential = {}; const environment = {};
  const ctx = { get() {}, llm: { listProviders: () => [{ id: Z }] }, effect() {} };

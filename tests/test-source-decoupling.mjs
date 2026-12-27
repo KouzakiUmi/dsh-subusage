@@ -253,3 +253,78 @@ for (const failed of ["quota", "balance"]) {
 	h.service.dispose();
 	console.log("PASS 路由归并：xiaomi/mimo/xiaomimimo 落到同一入口，detectConfigured 同步");
 }
+
+// 国际站只有一路，网络失败不能把回放的窗口当作新读数，冷启动也应保留真实错误码。
+{
+	const id = "zai-coding";
+	let reply = { http: 429 };
+	const h = harness({ providers: [id], respond: () => reply });
+	await h.service.save({ expectedRevision: (await h.service.read({ providerIds: [], force: false })).settings.revision, visibility: { providers: { [id]: true } } });
+	const read = async () => (await h.service.refresh({ providerIds: [id], force: true })).entries[0];
+	assert.equal((await read()).errorCode, "subusage/rate-limit");
+	h.tick(120000);
+	reply = quotaBody;
+	const ok = await read();
+	assert.equal(ok.state, "ok");
+	h.tick(120000);
+	reply = { http: 500 };
+	const failed = await read();
+	assert.equal(failed.state, "error");
+	assert.equal(failed.freshness, "stale");
+	assert.equal(failed.lastSuccessAt, ok.lastSuccessAt);
+	assert.equal(failed.retryable, true);
+	h.service.dispose();
+}
+
+// 仅更新了套餐名称不等于有新的额度。余额或用量读到一路时仍显示新值。
+{
+	let phase = "ok";
+	const h = harness({ providers: [M], respond: url => {
+		if (phase === "all") return { http: 500 };
+		if (url.endsWith("/detail")) return { data: { planName: "Pro" } };
+		if (url.endsWith("/balance") && phase !== "detail") return { data: { balance: phase === "ok" ? "10" : "8", currency: "CNY" } };
+		if (phase === "ok") return { data: { usage: { items: [{ name: "plan_total_token", percent: 0.25 }] } } };
+		return { http: 429 };
+	} });
+	await h.service.save({ providerId: M, cookieUpdate: { action: "replace", value: "api-platform_serviceToken=fixture; userId=1" } });
+	const read = async () => (await h.service.refresh({ providerIds: [M], force: true })).entries[0];
+	assert.equal((await read()).state, "ok");
+	phase = "balance";
+	h.tick(120000);
+	const partial = await read();
+	assert.equal(partial.state, "ok");
+	assert.equal(partial.coverage, "partial");
+	assert.equal(partial.extras[0].value, "8 CNY");
+	assert.equal(partial.windows[0].percent, 25);
+	for (phase of ["detail", "all"]) {
+		h.tick(120000);
+		const failed = await read();
+		assert.equal(failed.state, "error", phase);
+		assert.equal(failed.freshness, "stale");
+		assert.equal(failed.lastSuccessAt, partial.lastSuccessAt);
+		assert.equal(failed.retryable, true);
+		assert.ok(h.service.retryTimers.has(M));
+	}
+	h.service.dispose();
+}
+console.log("PASS 国际站单路失败保留退避，MiMo 仅有新套餐详情时保留上次成功时间");
+
+// 空套餐响应可配合新余额展示，但单独到达时不能把缓存余额冒充本轮成功。
+for (const id of [M, Z, G]) {
+ let fresh = true;
+ const h = harness({ providers: [id], respond: url => {
+  if (url.endsWith("/balance") || url.includes(BALANCE_URL)) return fresh ? balanceBody : { http: 429 };
+  return { data: {} };
+ } });
+ if (id === M) await h.service.save({ providerId: M, cookieUpdate: { action: "replace", value: "api-platform_serviceToken=fixture; userId=1" } });
+ const read = async () => (await h.service.refresh({ providerIds: [id], force: true })).entries[0];
+ const success = await read();
+ assert.equal(success.state, "ok", id);
+ fresh = false;
+ h.tick(120000);
+ const failed = await read();
+ assert.equal(failed.state, "error", id);
+ assert.equal(failed.errorCode, "subusage/rate-limit", id);
+ assert.equal(failed.lastSuccessAt, success.lastSuccessAt, id);
+ h.service.dispose();
+}

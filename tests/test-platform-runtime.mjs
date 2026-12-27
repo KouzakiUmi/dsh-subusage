@@ -6,7 +6,7 @@ import { executeReadOnlyRequest } from "../lib/http/executor.js";
 import { resolveCredentialChain } from "../lib/credentials/resolver-chain.js";
 import { goPanelUsageId, goPanelProviderName, goPanelData } from "../lib/go-panel.js";
 
-const { SubUsageService } = await loadHostModule();
+const { SubUsageService, subUsageRemote } = await loadHostModule();
 
 // 1. 网络与协议安全边界：拒绝公网明文 HTTP、默认拒绝局域网 HTTP（除非 allowInsecureHttp=true）、放行本机回环 HTTP
 assert.throws(
@@ -287,6 +287,19 @@ assert.equal(customEntry.state, "ok");
 assert.equal(customEntry.windows[0].percent, 30);
 assert.equal(customEntry.windows[0].kind, "month");
 
+// 真实 RPC 会经过描述符和服务两次解析，自定义 ID 要留到读到实例目录时再区分。
+for (const method of ["read", "refresh"]) {
+	const parse = subUsageRemote.descriptors.find(d => d.method === method).parameters[0].codec.schema.parse;
+	const query = parse({ providerIds: ["custom-relay", "next-version", "custom-relay"], force: false });
+	assert.deepEqual(parse(query), query);
+	const { entries } = await service[method](query);
+	assert.deepEqual(entries.map(e => e.providerId), ["custom-relay", "next-version"]);
+	assert.equal(entries[0].windows[0].percent, 30);
+	assert.equal(entries[1].errorCode, "subusage/unknown-provider");
+	assert.equal((await service[method]({ ...query, cachedOnly: true })).entries[0].state, "ok");
+}
+assert.equal(requests.filter(r => r.url.startsWith("https://sub2api.team.internal/")).length, 2, "主条已匹配的引用不再发第二轮请求");
+
 // 5b. quota() 支持按实例 ID 或适配器类型名点名查询
 const quotaByInst = await service.quota({ providerIds: ["sub2api-team"] });
 assert.equal(quotaByInst.providers.length, 1);
@@ -389,3 +402,22 @@ assert.equal(afterRemove.routeBindings?.["team-openai-route"], undefined, "指�
 
 service.dispose();
 console.log("PASS 平台运行时：安全边界、CredentialProfile 解析链、多 Key 监控、quota() 查询、Recipe 脱敏导出导入、Go 面板联动与实例清理");
+
+// 执行器每个退出路径都要清掉自身的超时，生命周期取消后不开始新请求。
+{
+ const plan = { url: "https://example.invalid/quota" };
+ let signal;
+ await assert.rejects(executeReadOnlyRequest(plan, { timeoutMs: 5, fetch: async (_, init) => {
+  signal = init.signal;
+  throw new Error("offline");
+ } }), { code: "subusage/network" });
+ await new Promise(resolve => setTimeout(resolve, 15));
+ assert.equal(signal.aborted, false, "失败之后仍有悬挂的超时计时器");
+ let calls = 0;
+ await assert.rejects(executeReadOnlyRequest(plan, { signal: AbortSignal.abort(), fetch: async () => { calls++; } }));
+ assert.equal(calls, 0);
+ const request = body => executeReadOnlyRequest(plan, { fetch: async () => new Response(JSON.stringify(body)) });
+ assert.equal((await request({ items: Array(500).fill(0) })).body.items.length, 500);
+ await assert.rejects(request({ items: Array(501).fill(0) }), { code: "subusage/response" });
+ await assert.rejects(request(Object.fromEntries(Array.from({ length: 501 }, (_, i) => [i, 1]))), { code: "subusage/response" });
+}

@@ -24,6 +24,10 @@ assert.equal(first.settings.visibility.providers["deepseek-account"], true, "账
 assert.deepEqual(first.entries.map(e=>e.extras[0].value), ["42.50 CNY", "49.99 CNY"]);
 assert.deepEqual(first.entries.map(e=>e.keySource), ["credentials", "account-service"]);
 assert.ok(!JSON.stringify(first).includes("sk-fixture") && !JSON.stringify(first).includes("SECRET-ACCOUNT"));
+const fromCache = await service.read({ providerIds: ["deepseek", "deepseek-account"], force: false, cachedOnly: true });
+assert.deepEqual(fromCache.entries.map(e => e.state), ["ok", "loading"], "没有会话标识的账号余额不做首屏回放");
+assert.equal(accountCalls, 1);
+assert.equal(service.snapshot.get("deepseek-account"), undefined);
 balance = "8.25";
 const changed = await service.refresh({ providerIds: ["deepseek", "deepseek-account"], force: false });
 assert.equal(changed.entries[1].extras[0].value, "8.25 CNY", "账号余额不跨会话沿用本插件缓存");

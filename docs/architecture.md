@@ -12,7 +12,7 @@
 上游来源
   ├─ 内置 provider（订阅窗口 / 余额 / 额度池 / 席位）
   ├─ 自定义连接（ConnectionInstance：任意 HTTP 上游，零代码）
-  └─ 19 条联动项（Antigravity / Trae / WorkBuddy / Raccoon / Loomy / OFM×10 / Magpie）
+  └─ 22 条联动项（Antigravity / Trae×3 / WorkBuddy×2 / Raccoon / Loomy / Qoder×2 / ZCode / OFM×10 / Magpie）
         │
         ▼
 凭据解析链 lib/credentials/resolver-chain.js
@@ -23,7 +23,7 @@
         ▼
 拉取层
   ├─ 内置 provider：lib/providers/* 归一化模块（经 windowApi 与宿主通信）
-  └─ 自定义上游：lib/adapters/declarative/*（custom-http / sub2api / litellm 声明式映射）
+  └─ 自定义上游：lib/adapters/declarative/*（custom-http / sub2api / litellm / newapi）
       lib/http/*（RFC 6901 JSON Pointer、白名单转换器、安全 URL 归一、只读执行器）
       lib/detection/*（4 态探测 identified / needs-review / auth-required / unsupported）
         │
@@ -48,7 +48,7 @@ wireJson 深度净化（lossless JSON，typert 逐值校验兜底）
 3. **统一条目模型**：不管上游给的是百分比窗口、美元余额、积分包还是席位池，出边界都是同一套 QuotaEntry 元素——药丸、弹层、面板、工具四端同口径渲染，阈值告警与合计规则只在管线里写一次。
 4. **秘密落盘加密**：本插件保存的 API Key、AK/SK、Cookie 和 MiMo 续期材料用 AES-256-GCM；外部 OAuth 记录留在提供方。
 5. **多 Key 监控**：每个 provider 最多 8 个凭据引用名，逐 Key 独立查询与缓存（`id@ref`），主条目参与药丸选择，额外 Key 用于排障 / 多账号对账。
-6. **路由优先级**：显式实例绑定 → 实例声明的路由 → 手动 provider 映射 → Magpie 分组绑定 → 内置别名。显式实例绑定与手动映射受手动匹配开关控制。
+6. **路由优先级**按来源绑定 → 路由绑定 → 已启用实例声明的路由或同名 ID → 手动订阅映射 → Magpie 分组绑定 → 内置别名或同名入口解析。手动匹配开关只控制路由绑定与手动订阅映射。Go 面板通过 `resolveRouteTarget()` 解析，桌面药丸由跨端测试核对同一组输入。
 7. **Magpie 遥测先归属再采信**：本地网关的并发/请求行不区分会话，只有与本会话当前模型一致才参与「正在服务」判定——切到别的对话不会被别人的在途请求误导。
 8. **密度契约**：弹层 ≤14 行、单行报告 ≤220 字符，多账号平铺一行一个，形态表回归锁定——新形态接入不会撑爆界面。
 9. **隔离回归**：`npm run check` 运行桩网络、隔离文件系统、双端契约与发布清单检查。

@@ -41,7 +41,12 @@ for (let run = 0; run < 2; run++) {
   assert.equal(typeof service?.quota, "function", "subUsage child fiber must activate");
   const catalog = await invoke("getCatalog");
   assert.ok(Array.isArray(catalog.recipes) && catalog.recipes.length > 0);
+  const instance = { id: "gateway-fixture", label: "Gateway", adapterId: "sub2api", baseUrl: "https://example.invalid" };
+  await invoke("save", { settings: { instance } });
   for (const method of ["read", "refresh"]) {
+    const custom = await invoke(method, { request: { ...query, providerIds: [instance.id] } });
+    assert.deepEqual(custom.entries.map(e => e.providerId), [instance.id], method);
+    assert.equal(custom.entries[0].state, "loading");
     const result = await invoke(method, { request: query });
     assert.ok(result.entries.some(entry => entry.providerId === "deepseek-account"), method);
   }

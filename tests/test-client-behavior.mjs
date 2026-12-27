@@ -1,6 +1,7 @@
 // 执行真实 client factory；测试共享状态、并发、生命周期与设置行为，无新增依赖。
 import { readFileSync } from "node:fs";
 import vm from "node:vm";
+import { goPanelUsageId } from "../lib/go-panel.js";
 import assert from "node:assert/strict";
 // 本机装着的那条 Ark 路由（其余 Ark 路由在 result() 里标成未安装，见下方 ARK_NOT_INSTALLED）。
 // Codex 默认关闭：它的提供方插件自带用量药丸，两个并排是重复信息。
@@ -248,13 +249,13 @@ const saveStore = api.createUsageStore((method) => method === "read" ? result(id
 await saveStore.readAll();
 let seen;
 const unsub = saveStore.reader(ids[0]).subscribe((value) => { seen = value; });
-const oldRequest = saveStore.refresh([ids[0]], false);
+const oldRequest = saveStore.refresh([ids[0], ids[1]], false);
 await saveStore.save({ providerId: ids[0], expectedRevision: "1", keyUpdate: { action: "clear" } });
 assert.equal(saveCalls, 1); assert.equal(seen.state, "loading"); assert.equal(seen.windows.length, 0);
-oldGate.resolve(result([entry(ids[0], 99)])); await oldRequest;
+oldGate.resolve(result([entry(ids[0], 99), entry(ids[1], 46)])); await oldRequest;
 assert.equal(saveStore.getSnapshot().settings.revision, "2");
 assert.equal(saveStore.getSnapshot().entries.find((e) => e.providerId === ids[0]).windows.length, 0);
-assert.equal(saveStore.getSnapshot().entries.find((e) => e.providerId === ids[1]).windows[0].percent, 25, "保存单家凭据保留其他厂商额度");
+assert.equal(saveStore.getSnapshot().entries.find((e) => e.providerId === ids[1]).windows[0].percent, 46, "保存单家凭据不丢弃其他厂商的在途刷新");
 unsub(); saveStore.dispose();
 // 传输失败不擅自显示旧成功缓存；只有 Host retainPrevious + stale 能显示。
 const failedStore = api.createUsageStore((method) => method === "read" ? result([entry(ids[0])]) : Promise.reject(new Error("network down")));
@@ -445,31 +446,31 @@ bh.unmount();
 // 自动成功只合并一次，更新公开revision/sequence，旧额度不能复活旧账号。
 const staleLoginQuota = deferred(); let loginStatus = { jobId: "login-A", state: "waiting" }; const loginCalls = [];
 const loginStore = api.createUsageStore((method, request) => { loginCalls.push({ method, request }); if (method === "read") return result(ids.map((id) => entry(id))); if (method === "refresh") return staleLoginQuota.promise; if (method === "startMimoLogin") return { jobId: "login-A", state: "launching" }; if (method === "getMimoLoginStatus") return loginStatus; if (method === "cancelMimoLogin") return { jobId: request.jobId, state: "cancelled" }; });
-await loginStore.readAll(); const staleQuota = loginStore.refresh([ids[2]]); await flush();
+await loginStore.readAll(); const staleQuota = loginStore.refresh([ids[3]]); await flush();
 await loginStore.startMimoLogin({ expectedRevision: "1" });
-loginStatus = { jobId: "login-A", state: "success", result: result([entry(ids[2], 3)], "login-2") };
+loginStatus = { jobId: "login-A", state: "success", result: result([entry(ids[3], 3)], "login-2") };
 await loginStore.getMimoLoginStatus(); const mergedSnapshot = loginStore.getSnapshot();
-assert.equal(mergedSnapshot.settings.revision, "login-2"); assert.equal(mergedSnapshot.entries.find((e) => e.providerId === ids[2]).windows[0].percent, 3);
+assert.equal(mergedSnapshot.settings.revision, "login-2"); assert.equal(mergedSnapshot.entries.find((e) => e.providerId === ids[3]).windows[0].percent, 3);
 await loginStore.getMimoLoginStatus(); assert.equal(loginStore.getSnapshot(), mergedSnapshot, "同job success不重复emit/merge");
-staleLoginQuota.resolve(result([entry(ids[2], 99)])); await staleQuota;
-assert.equal(loginStore.getSnapshot().settings.revision, "login-2"); assert.equal(loginStore.getSnapshot().entries.find((e) => e.providerId === ids[2]).windows[0].percent, 3);
+staleLoginQuota.resolve(result([entry(ids[3], 99)])); await staleQuota;
+assert.equal(loginStore.getSnapshot().settings.revision, "login-2"); assert.equal(loginStore.getSnapshot().entries.find((e) => e.providerId === ids[3]).windows[0].percent, 3);
 loginStore.dispose();
 // 任意provider保存推进epoch后，在途login成功快照不得回放旧账号/旧公开revision。
-for (const savedProvider of [ids[2], ids[0]]) {
+for (const savedProvider of [ids[3], ids[0]]) {
   const delayedSuccess = deferred(); let statusReply = delayedSuccess.promise;
   const epochLoginStore = api.createUsageStore((method) => {
     if (method === "read") return result(ids.map((id) => entry(id)));
     if (method === "startMimoLogin") return { jobId: "epoch-job", state: "waiting" };
     if (method === "getMimoLoginStatus") return statusReply;
-    if (method === "save") { const value = result([entry(ids[2], 0, { state: "no-cookie", windows: [] })], "after-clear"); value.settings.xiaomi.hasCookie = false; return value; }
+    if (method === "save") { const value = result([entry(ids[3], 0, { state: "no-cookie", windows: [] })], "after-clear"); value.settings.xiaomi.hasCookie = false; return value; }
   });
   await epochLoginStore.readAll(); await epochLoginStore.startMimoLogin({ expectedRevision: "1" });
   const lateSuccess = epochLoginStore.getMimoLoginStatus();
-  await epochLoginStore.save({ providerId: savedProvider, expectedRevision: "1", ...(savedProvider === ids[2] ? { cookieUpdate: { action: "clear" } } : { keyUpdate: { action: "clear" } }) });
-  delayedSuccess.resolve({ jobId: "epoch-job", state: "success", result: result([entry(ids[2], 82)], "old-login-revision") });
+  await epochLoginStore.save({ providerId: savedProvider, expectedRevision: "1", ...(savedProvider === ids[3] ? { cookieUpdate: { action: "clear" } } : { keyUpdate: { action: "clear" } }) });
+  delayedSuccess.resolve({ jobId: "epoch-job", state: "success", result: result([entry(ids[3], 82)], "old-login-revision") });
   assert.equal(await lateSuccess, null);
   assert.equal(epochLoginStore.getSnapshot().settings.revision, "after-clear"); assert.equal(epochLoginStore.getSnapshot().settings.xiaomi.hasCookie, false);
-  assert.equal(epochLoginStore.getSnapshot().entries.find((e) => e.providerId === ids[2]).state, "no-cookie");
+  assert.equal(epochLoginStore.getSnapshot().entries.find((e) => e.providerId === ids[3]).state, "no-cookie");
   statusReply = { jobId: null, state: "idle" };
   assert.equal((await epochLoginStore.getMimoLoginStatus()).state, "idle", "Host失效旧终态后idle/null必须终止pending轮询");
   epochLoginStore.dispose();
@@ -851,6 +852,28 @@ directoryState={status:"ready",current:{provider:"kimi-coding"}};
 assert.equal(wrapper.render(api.SubusagePillEntry,wrapperProps).props.providerId,"kimi-coding");
 directoryState={status:"ready",current:{provider:"unsupported-model"}};assert.equal(wrapper.render(api.SubusagePillEntry,wrapperProps),null);
 directoryState={status:"ready",current:null};assert.equal(wrapper.render(api.SubusagePillEntry,wrapperProps),null);wrapper.unmount();
+// 同一路由的多个匹配条件在桌面和 Go 之间必须保持优先级一致。
+{
+ const route = "kimi-coding";
+ const settings = { instances: [{ id: "relay", enabled: false, routeIds: [route] }], visibility: { manualMatching: true } };
+ const hooks = new Hooks();
+ const props = { ...wrapperProps, usageStore: { ...wrapperProps.usageStore, getSnapshot: () => ({ settings }) } };
+ directoryState = { status: "ready", current: { provider: route } };
+ const expectBoth = id => {
+  assert.equal(hooks.render(api.SubusagePillEntry, props).props.providerId, id);
+  assert.equal(goPanelUsageId(route, settings.visibility, settings), id);
+ };
+ expectBoth(route);
+ settings.visibility.providerMappings = { deepseek: [route] };
+ expectBoth("deepseek");
+ settings.instances[0].enabled = true;
+ expectBoth("relay");
+ settings.routeBindings = { [route]: { targetId: "opencode-go" } };
+ expectBoth("opencode-go");
+ settings.sources = { bindings: { [route]: { linkedId: "raccoon", source: "ofm" } } };
+ expectBoth("raccoon");
+ hooks.unmount();
+}
 // Magpie 分组绑定的键是路由 provider id：自建 magpie-* 路由绑定在场即解析到 magpie 联动项，
 // 不需要逐个加 routeBinding，也不受 manualMatching 门控；原始路由 id 传入药丸做分组收窄。
 {
@@ -1070,3 +1093,91 @@ for (const initialEditor of ["zai-coding-cn", "opendesign", "xiaomi-token-plan-c
  assert.equal(warmCalls.length, 2, "已随主请求返回，不发多余补拉");
  warmStore.dispose();
 }
+
+// 已绑定上报源在隐藏后立即清掉，旧请求不能恢复。重新显示只读 Host 的当前上报值。
+{
+ const id = "ingest:relay", late = deferred();
+ let hidden = [], calls = 0, current;
+ const data = entries => ({ ...result(entries), settings: { ...publicSettings(), ingest: { hidden, sources: [
+  { source: "relay", expiresAt: clock + 1000 }, { source: "expired", expiresAt: clock }
+ ] } } });
+ const store = api.createUsageStore((method, query) => {
+  if (method === "save") { hidden = query.ingest.hidden; return data([]); }
+  if (method === "refresh") return ++calls === 1 ? late.promise : data([entry(id, 55)]);
+  assert.ok(!query.providerIds.includes("ingest:expired"));
+  return data(query.providerIds.includes(id) ? [entry(id)] : []);
+ });
+ await store.readAll();
+ const reader = store.reader(id, true), unsub = reader.subscribe(e => { current = e; });
+ const old = reader(true); await flush();
+ const obsolete = data([entry(id, 98)]);
+ await store.save({ ingest: { hidden: ["relay"] } });
+ assert.equal(current.visible, false);
+ assert.ok(!store.getSnapshot().entries.some(e => e.providerId === id));
+ await store.save({ ingest: { hidden: [] } }); await flush();
+ late.resolve(obsolete); await old;
+ assert.equal(current.visible, true);
+ assert.equal(current.windows[0].percent, 55);
+ clock += 1000;
+ const release = reader.activate();
+ for (const timer of intervals.values()) if (timer.ms === 60000) timer.fn();
+ assert.equal(current.visible, false);
+ release(); unsub(); store.dispose();
+}
+
+// 自定义实例允许冒号。它的 ID 即使恰好等于「联动项:路由」也不能共享请求代次。
+for (const linkedFirst of [true, false]) {
+ const linked = deferred(), custom = deferred(), id = "antigravity:demo";
+ const settings = { ...publicSettings(), instances: [{ id, enabled: true }] };
+ const store = api.createUsageStore(method => {
+  if (method === "read") return { ...result([]), settings };
+  return method === "readLinked" ? linked.promise : custom.promise;
+ });
+ await store.readSettings();
+ const readLinked = store.reader("antigravity", true, "demo")(), readCustom = store.reader(id, true)();
+ const resolveLinked = () => linked.resolve({ entries: [entry("antigravity", 33)] });
+ const resolveCustom = () => custom.resolve({ ...result([entry(id, 72)]), settings });
+ if (linkedFirst) { resolveLinked(); await flush(); resolveCustom(); }
+ else { resolveCustom(); await flush(); resolveLinked(); }
+ assert.equal((await readLinked).windows[0]?.percent, 33);
+ assert.equal((await readCustom).windows[0]?.percent, 72);
+ store.dispose();
+}
+
+// 先打开药丸再加载设置页，首屏的暂存请求不能把早已开始的实时刷新挤掉。
+{
+ const live = deferred(), id = ids[0];
+ const store = api.createUsageStore(method => method === "read" ? result([entry(id, 12)]) : live.promise);
+ const pending = store.refresh([id]);
+ await store.readAll();
+ live.resolve(result([entry(id, 67)]));
+ await pending;
+ assert.equal(store.getSnapshot().entries.find(row => row.providerId === id)?.windows[0].percent, 67);
+ store.dispose();
+}
+
+// New API 的生效映射决定站点，切换后只重查活跃入口，旧站请求迟到也不能覆盖新站。
+{
+ const old = deferred(), fresh = deferred(), id = "newapi";
+ const data = (route, amount) => ({ ...result(amount ? [entry(id, amount)] : [], route), settings: {
+  ...publicSettings(route), visibility: { providers: { newapi: true }, manualMatching: true, providerMappings: { newapi: [route] } }
+ } });
+ let reads = 0;
+ const store = api.createUsageStore(method => {
+  if (method === "read") return data("old", 12);
+  if (method === "save") return data("new");
+  return reads++ ? fresh.promise : old.promise;
+ });
+ await store.readAll();
+ const reader = store.reader(id, true), stop = reader.activate();
+ const pending = reader(); await flush();
+ const saved = await store.save({ visibility: { providerMappings: { newapi: ["new"] } } });
+ assert.equal(saved.entries.find(e => e.providerId === id).state, "loading");
+ await flush(); assert.equal(reads, 2);
+ fresh.resolve(data("new", 57)); await flush();
+ old.resolve(data("old", 99));
+ assert.equal((await pending).windows[0].percent, 57);
+ assert.equal(store.getSnapshot().settings.revision, "new");
+ stop(); store.dispose();
+}
+console.log("PASS 路由与实例同名并发、上报源显隐、首屏与实时刷新排序、New API 映射切换");

@@ -132,6 +132,11 @@ const read = async h => (await h.service.refresh({ providerIds: [M], force: true
 	assert.equal(h.calls.renew.filter(url => url.includes("/pass/serviceLogin")).length, 1);
 	assert.match(h.stored().xiaomi.cookie, /NEW_TOKEN/);
 	assert.equal(entry.cookieRenewable, true);
+	const count = h.calls.api.length;
+	await h.service.refresh({ providerIds: [M], force: false });
+	assert.equal(h.calls.api.length, count, "换票后用新 Cookie 的指纹复用本次读数");
+	assert.ok(h.service.snapshot.getSource(M, "balance"), "新会话的各路读数也要独立暂存");
+	h.service.dispose();
 }
 
 // 2e. passToken 被拒：Cookie 过期后给出「续期失败，请重新扫码」，且不重复请求已失效的登录态。

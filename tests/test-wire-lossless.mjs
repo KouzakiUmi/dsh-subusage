@@ -71,7 +71,16 @@ const assertToolShape = (value, label) => {
 	assert.deepEqual(bad, [], `${label} 输出必须符合工具 schema 必填字段与型别：${bad.slice(0, 8).join("、")}`);
 };
 
-const { SubUsageService } = await loadHostModule();
+const { SubUsageService, wireJson, subUsageRemote } = await loadHostModule();
+{
+	const rows = [1, , undefined, NaN, -0, new Date()];
+	rows.push(rows);
+	const clean = wireJson(rows);
+	assertLossless(clean, "稀疏数组和不可序列化项");
+	assert.deepEqual(clean, [1, null, null, null, 0, null, null]);
+	const parse = subUsageRemote.descriptors.find(d => d.method === "linkedStep").parameters[0].codec.schema.parse;
+	assertLossless(parse({ providerId: "trae", responses: [{ key: "missing", status: 404, ok: false }] }), "页面代取空响应");
+}
 const io = {
 	readFileSync() { throw Object.assign(new Error("missing"), { code: "ENOENT" }); },
 	mkdirSync() {}, writeFileSync() {}, chmodSync() {}, renameSync() {}
