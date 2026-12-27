@@ -25,6 +25,14 @@ tag 必须等于 `v` 加包版本。版本 Release 使用 `make_latest: legacy`�
 
 公开版本见 [npm 版本列表](https://www.npmjs.com/package/dsh-subusage?activeTab=versions)，版本变更见[更新记录](changelog.md)。
 
+### 1.1.16 多账号额度归属与刷新修复
+
+2026-12-27 发布 [v1.1.16](https://github.com/KouzakiUmi/dsh-subusage/releases/tag/v1.1.16)，对应提交 `6ef00e5`。[主分支 CI](https://github.com/KouzakiUmi/dsh-subusage/actions/runs/52037519791) 和 [Release](https://github.com/KouzakiUmi/dsh-subusage/actions/runs/52037916251) 均通过。GitHub Latest 与 npm `dist-tags.latest` 均指向该版本。通过 GitHub 固定下载地址和 npm 分别下载的安装包与本地打包结果逐字节一致，大小为 434077 字节，SHA-256 为 `ab43624db0caef7433d628f968111e62ab304d7d5a3100294265e8a3e66e66bd`。
+
+本地 85 个测试文件、清单校验及 5 个 Core 版本的 11 组 Host 组件测试均通过。未安装或重启 DSH，未使用真实订阅账号，也未做桌面 GUI 或 Android 真机验收。
+
+### 历史版本
+
 1.1.14：同时兼容 Core `0.3.x` 与 `0.4.x`——五个核心包 peer 范围追加 `>=0.4.0-0 <0.5.0-0`（0.3 窗口保留），Cordis peer 追加 `>=4.2.2-0 <4.3.0-0`；真实 Host 组件回归矩阵加入 0.4.0-alpha.1。已于 2026-12-24 经 `v1.1.14` 标签 → `release.yml` 发布：提交 `11e438c`，版本工作流（run 51506377570）一次 success，主分支 CI（run 51506373412，含 0.4.0-alpha.1 真实 Host 矩阵）success；registry 的 `versions["1.1.14"]` 与 `dist-tags.latest` 均为 1.1.14。Release 资产 `dsh-subusage.tgz` 与 npm tarball SHA256 一致（433361 字节，`sha256:45c041f9d960a8a1a7e03038007f6bce5b0c644383730a296a1a75fff2da2ebb`）。**未安装到本机 Profile、未重启 DSH**（本机 `web` profile 仍为 1.1.12）。
 
 1.1.12：Core `0.3.x` 整支兼容——五个核心包 peer 范围把 `0.3.0-alpha.1 || 0.3.0-rc.1 || 0.3.0-rc.2` 精确 pin 换成 `>=0.3.0-0 <0.4.0-0` 窗口，修复「每次 Core rc 更新插件即被拒」（本机 rc.3 实测 1.1.11 被拒、`subusage_quota` 工具消失）。DSH 启动器 `dsh-app-boot` 用 `includePrerelease: true` 判定，窗口内任意 0.3.x 预发布均放行；0.2.x 逐 minor 窗口保留。rc.3 表面核对：7 个公开导出 + 6 个 client inject 基座包在安装树确认仍在（安装树无 upgrade-guide 目录，无指南可查）；`dshReleases` 新增 `0.3.0-rc.3: unknown`。已于 2026-12-17 经 `v1.1.12` 标签 → `release.yml` 发布：提交 `4c271a4`，版本工作流（run 49897345655）一次 success，主分支 CI（run 49897340108）success；registry 的 `versions["1.1.12"]` 与 `dist-tags.latest` 均为 1.1.12。Release 资产 `dsh-subusage.tgz`（432941 字节，`sha256:5ae6e53b330e7e16d72cda3f8fdcb6f3612b1212fd5ce5779b71ec8a4449c1a6`）。已装进本机 `web` profile（`dsh plugin --profile web add dsh-subusage@1.1.12`，安装链兼容性检查在运行中的 rc.3 上通过、exit 0；`minimumReleaseAgeExclude` 追加 `1.1.12`，原文件备份 `pnpm-workspace.yaml.bak-1.1.12`；依赖记录与已安装产物均为 1.1.12）。**未重启 DSH**——当前宿主进程仍加载着被拒的旧组合，重启后插件恢复注册，GUI 实机验收待重启后进行。
